@@ -14,7 +14,7 @@ The backend and API for the Workforce Planner's skills catalog. It covers three 
 
 The code is organized by feature (see `backend/app/catalog/`) so other stakeholder groups can add their own feature folder the same way — see "How to add your own feature" below.
 
-## Run it
+## Run it (Mac & Linux)
 
 PostgreSQL must already be installed and running before you start.
 
