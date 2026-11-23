@@ -4,7 +4,10 @@
 from abc import ABC, abstractmethod
 from typing import Optional
 
-from app.catalog.models import PersonSkillStatus, Skill
+from sqlalchemy import func
+from sqlalchemy.orm import Session
+
+from app.catalog.models import PersonSkill, PersonSkillStatus, Skill
 
 
 class SkillDAO(ABC):
@@ -83,3 +86,44 @@ class InMemorySkillDAO(SkillDAO):
     def add_person_skill(self, person_id: int, skill_id: int, status: str) -> None:
         """Test helper: adds a person_skill row so resource counts have something to count."""
         self._person_skills.append((person_id, skill_id, status))
+
+
+class PostgresSkillDAO(SkillDAO):
+    """Talks to the real skill and person_skill tables through SQLAlchemy."""
+
+    def __init__(self, db: Session):
+        self._db = db
+
+    def find_all(self) -> list[Skill]:
+        return self._db.query(Skill).all()
+
+    def find_by_id(self, skill_id: int) -> Optional[Skill]:
+        return self._db.get(Skill, skill_id)
+
+    def find_by_name(self, name: str) -> Optional[Skill]:
+        return (
+            self._db.query(Skill)
+            .filter(func.lower(Skill.skill_name) == name.strip().lower())
+            .first()
+        )
+
+    def count_approved_resources(self, skill_id: int) -> int:
+        return (
+            self._db.query(PersonSkill)
+            .filter(
+                PersonSkill.skill_id == skill_id,
+                PersonSkill.status == PersonSkillStatus.APPROVED.value,
+            )
+            .count()
+        )
+
+    def save(self, skill: Skill) -> Skill:
+        self._db.add(skill)
+        self._db.commit()
+        self._db.refresh(skill)
+        return skill
+
+    def update(self, skill: Skill) -> Skill:
+        self._db.commit()
+        self._db.refresh(skill)
+        return skill
