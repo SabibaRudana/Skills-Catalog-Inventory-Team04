@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Edit skill</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="header">
+    <span class="header-title">Skills Catalog &amp; Inventory</span>
+    <span class="header-badge">Workforce Planner</span>
+  </header>
+
+  <main class="page page-narrow">
+    <a href="index.html">Back to skills catalog</a>
+    <h1>Edit skill</h1>
+    <p class="page-subtitle" id="subtitle"></p>
+
+    <div id="alert-slot"></div>
+
+    <div class="card">
+      <form id="edit-form" novalidate>
+        <div class="form-group">
+          <label for="skill-name">Skill name</label>
+          <input type="text" id="skill-name">
+          <p class="hint" id="name-hint">Each skill name must be unique.</p>
+        </div>
+
+        <div class="form-group">
+          <label for="skill-type">Skill type</label>
+          <select id="skill-type">
+            <option value="Knowledge">Knowledge</option>
+            <option value="Experience">Experience</option>
+            <option value="Technology">Technology</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label id="status-label">Status</label>
+          <div class="status-toggle" role="group" aria-labelledby="status-label">
+            <button type="button" class="toggle-btn" id="status-approved" aria-pressed="false">Approved</button>
+            <button type="button" class="toggle-btn" id="status-canceled" aria-pressed="false">Canceled</button>
+          </div>
+          <p class="hint" id="status-hint">Set the status to Canceled to remove the skill from general viewing.</p>
+          <div class="notice-box" id="status-notice" hidden>
+            A canceled skill is excluded from general viewing. The skill stays in the catalog and can be set back to Approved.
+          </div>
+        </div>
+
+        <hr class="divider">
+
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary">Save changes</button>
+          <a href="index.html" class="btn btn-secondary">Cancel</a>
+        </div>
+      </form>
+    </div>
+  </main>
+
+  <script src="api.js"></script>
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const skillId = params.get('id');
+    const skill = getSkill(skillId);
+
+    if (!skill) {
+      document.querySelector('main').innerHTML =
+        '<a href="index.html">Back to skills catalog</a><p class="page-subtitle">That skill could not be found.</p>';
+      throw new Error('Skill not found');
+    }
+
+    const subtitle = document.getElementById('subtitle');
+    const form = document.getElementById('edit-form');
+    const nameInput = document.getElementById('skill-name');
+    const typeSelect = document.getElementById('skill-type');
+    const nameHint = document.getElementById('name-hint');
+    const alertSlot = document.getElementById('alert-slot');
+    const approvedBtn = document.getElementById('status-approved');
+    const canceledBtn = document.getElementById('status-canceled');
+    const statusHint = document.getElementById('status-hint');
+    const statusNotice = document.getElementById('status-notice');
+
+    let currentStatus = skill.status;
+
+    subtitle.textContent = `${skill.name} is approved for ${skill.resourceCount} resources. Edits and cancelling use the same form.`;
+    nameInput.value = skill.name;
+    typeSelect.value = skill.type;
+
+    function renderStatus() {
+      const isApproved = currentStatus === 'Approved';
+      approvedBtn.setAttribute('aria-pressed', String(isApproved));
+      canceledBtn.setAttribute('aria-pressed', String(!isApproved));
+      statusHint.hidden = !isApproved;
+      statusNotice.hidden = isApproved;
+    }
+
+    approvedBtn.addEventListener('click', () => {
+      currentStatus = 'Approved';
+      renderStatus();
+    });
+
+    canceledBtn.addEventListener('click', () => {
+      currentStatus = 'Canceled';
+      renderStatus();
+    });
+
+    renderStatus();
+
+    function showDuplicateError(name, existingId) {
+      alertSlot.innerHTML = `
+        <div class="alert" role="alert">
+          <div>
+            <strong>This skill was not saved.</strong>
+            A skill named ${name} already exists. Edit the existing skill instead.
+          </div>
+          <a href="edit.html?id=${existingId}">Edit ${name}</a>
+        </div>
+      `;
+
+      nameInput.setAttribute('aria-invalid', 'true');
+      nameHint.textContent = 'This name is already used. Each skill name must be unique.';
+      nameHint.classList.add('error-text');
+      nameHint.classList.remove('hint');
+    }
+
+    function clearError() {
+      alertSlot.innerHTML = '';
+      nameInput.removeAttribute('aria-invalid');
+      nameHint.textContent = 'Each skill name must be unique.';
+      nameHint.classList.add('hint');
+      nameHint.classList.remove('error-text');
+    }
+
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      clearError();
+
+      const name = nameInput.value;
+      const type = typeSelect.value;
+
+      const result = updateSkill(skill.id, name, type, currentStatus);
+
+      if (result.error === 'DUPLICATE_NAME') {
+        const skills = getCatalog();
+        const existing = skills.find(
+          (other) => other.id !== skill.id && other.name.trim().toLowerCase() === name.trim().toLowerCase()
+        );
+        showDuplicateError(name.trim(), existing.id);
+        return;
+      }
+
+      window.location.href = 'index.html';
+    });
+  </script>
+</body>
+</html>
