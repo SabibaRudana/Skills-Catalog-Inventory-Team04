@@ -14,53 +14,21 @@ The backend and API for the Workforce Planner's skills catalog. It covers three 
 
 The code is organized by feature (see `backend/app/catalog/`) so other stakeholder groups can add their own feature folder the same way — see "How to add your own feature" below.
 
-## Setup
+## Run it
 
-Requirements: Python 3.12+ (this project was built and tested on 3.13), PostgreSQL running locally.
+PostgreSQL must already be installed and running before you start.
 
-1. **Install dependencies**
-   ```bash
-   cd backend
-   python3 -m venv .venv
-   source .venv/bin/activate
-   pip install -r requirements.txt
-   ```
+```bash
+./setup.sh   # once, to create the venv, database, tables, .env and seed data
+./run.sh     # every time after that, to start the server
+```
 
-2. **Create the PostgreSQL database**
-   ```bash
-   createdb workforce_planner
-   ```
+The app (frontend and API together) is then at `http://127.0.0.1:8000`, with the automatic API docs at `http://127.0.0.1:8000/docs`.
 
-3. **Configure the connection**
-   ```bash
-   cp .env.example .env
-   ```
-   Edit `.env` and set `DATABASE_URL` to your local Postgres connection, for example:
-   ```
-   DATABASE_URL=postgresql+psycopg://your_username@localhost:5432/workforce_planner
-   ```
-
-4. **Create the tables**
-   ```bash
-   psql -d workforce_planner -f schema.sql
-   ```
-
-5. **Seed the database** from the sponsor's spreadsheet (see "Data model" below for its location). Run from `backend/`:
-   ```bash
-   python scripts/seed_from_xlsx.py "../sample data/SE4485 Fall 2026 Project for sponsor Jeff Buchmiller - Data Model and Sample Data.xlsx"
-   ```
-   Add `--demo` to also insert a few sample `person_skill` rows, since the spreadsheet has none and resource counts would otherwise all be 0. Safe to run more than once.
-
-6. **Start the server**
-   ```bash
-   uvicorn app.main:app --reload
-   ```
-   The app (frontend and API together) is now at `http://127.0.0.1:8000`. The automatic API docs are at `http://127.0.0.1:8000/docs`.
-
-7. **Run the tests** (from `backend/`; `pytest.ini` sets `pythonpath` so plain `pytest` works too)
-   ```bash
-   pytest
-   ```
+To run the tests:
+```bash
+cd backend && pytest
+```
 
 ## API
 
