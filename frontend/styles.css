@@ -84,6 +84,10 @@ select:focus {
   max-width: 680px;
 }
 
+.page-login {
+  max-width: 480px;
+}
+
 h1 {
   font-size: 32px;
   font-weight: 500;
@@ -117,6 +121,11 @@ a {
   justify-content: center;
   text-decoration: none;
   box-sizing: border-box;
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .btn-primary {
