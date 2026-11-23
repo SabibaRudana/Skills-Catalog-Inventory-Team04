@@ -30,6 +30,46 @@ To run the tests:
 cd backend && pytest
 ```
 
+### Windows (PowerShell)
+
+*Not tested on Windows yet. Tell the group if a step fails.*
+
+Before you start:
+- Install Python 3.12 or newer from python.org. Tick "Add Python to PATH".
+- Install PostgreSQL from postgresql.org. Remember the password you choose for the postgres user.
+- Close and reopen PowerShell.
+
+Then run:
+```powershell
+cd backend
+py -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+createdb -U postgres workforce_planner
+psql -U postgres -d workforce_planner -f schema.sql
+copy .env.example .env
+```
+
+Open `.env` and set:
+```
+DATABASE_URL=postgresql+psycopg://postgres:YOURPASSWORD@localhost:5432/workforce_planner
+```
+
+Then:
+```powershell
+python scripts\seed_from_xlsx.py "..\sample data\<spreadsheet name>.xlsx" --demo
+uvicorn app.main:app --reload
+```
+
+Open `http://127.0.0.1:8000`.
+
+To start again later: open PowerShell, then `cd backend`, then `.venv\Scripts\Activate.ps1`, then `uvicorn app.main:app --reload`.
+
+If something goes wrong:
+- **"running scripts is disabled"**: run `Set-ExecutionPolicy -Scope Process Bypass`, then try the activate line again.
+- **"createdb is not recognized"**: add `C:\Program Files\PostgreSQL\16\bin` to PATH, then reopen PowerShell.
+- **"password authentication failed"**: the password in `.env` is wrong.
+
 ## API
 
 All endpoints are under `/api`, use JSON, and camelCase field names.
