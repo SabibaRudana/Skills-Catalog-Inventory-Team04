@@ -83,17 +83,17 @@
       nameHint.classList.remove('error-text');
     }
 
-    form.addEventListener('submit', (event) => {
+    form.addEventListener('submit', async (event) => {
       event.preventDefault();
       clearError();
 
       const name = nameInput.value;
       const type = typeSelect.value;
 
-      const result = addSkill(name, type);
+      const result = await addSkill(name, type);
 
       if (result.error === 'DUPLICATE_NAME') {
-        const skills = getCatalog();
+        const skills = await getCatalog();
         const existing = skills.find(
           (skill) => skill.name.trim().toLowerCase() === name.trim().toLowerCase()
         );
