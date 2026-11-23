@@ -1,11 +1,17 @@
 # main.py — creates the FastAPI app, includes each feature's router, and
 # turns each feature's domain exceptions into the right HTTP response.
+# Also serves the frontend/ folder, so the whole app runs from one address.
+
+from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from app.catalog.controller import router as catalog_router
 from app.catalog.service import DuplicateSkillNameError, InvalidSkillNameError, SkillNotFoundError
+
+FRONTEND_DIR = Path(__file__).resolve().parent.parent.parent / "frontend"
 
 app = FastAPI(title="Workforce Planner API")
 app.include_router(catalog_router)
@@ -42,3 +48,7 @@ def handle_invalid_skill_name(request: Request, exc: InvalidSkillNameError):
         status_code=422,
         content={"error": "INVALID_NAME", "message": str(exc)},
     )
+
+
+# Mounted last, after /health and /api/..., so those keep matching first.
+app.mount("/", StaticFiles(directory=str(FRONTEND_DIR), html=True), name="frontend")

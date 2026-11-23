@@ -29,8 +29,8 @@
     // The four skill types, in the order the catalog should show them.
     const TYPE_ORDER = ['Technology', 'Experience', 'Knowledge', 'Other'];
 
-    function renderCatalog() {
-      const skills = getCatalog();
+    async function renderCatalog() {
+      const skills = await getCatalog();
       const catalogEl = document.getElementById('catalog');
       const subtitleEl = document.getElementById('subtitle');
 
