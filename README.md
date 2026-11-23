@@ -155,6 +155,20 @@ Response `200`:
 
 Errors: `404` if the id doesn't exist, `409` for a duplicate name (same shape as above, ignoring the skill being edited), `422` for invalid input, same rules as `POST`.
 
+## General User
+
+Pages: `frontend/my-skills.html` (view your own skills, cancel a Requested one) and `frontend/browse.html` (search and filter the catalog, request a skill).
+
+**Viewing as:** there is no login yet. A "Viewing as" dropdown in the header picks which person you are; the choice is saved in the browser's `localStorage` and sent as `personId` with every request. A teammate builds the real login later.
+
+| Method and path | Purpose | Success | Errors |
+|---|---|---|---|
+| `GET /api/people` | People for the "Viewing as" dropdown | 200 | |
+| `GET /api/people/{personId}/skills` | That person's skills, whatever their status | 200 | 404 |
+| `GET /api/browse-skills?personId=&search=&skillType=` | Approved skills, each with that person's status (`myStatus`, null if none) | 200 | |
+| `POST /api/people/{personId}/skills` body `{"skillId": 1}` | Request a skill | 201 | 404, 409 `ALREADY_ON_PROFILE` |
+| `PUT /api/people/{personId}/skills/{skillId}/cancel` | Cancel a Requested skill | 200 | 404, 409 `CANNOT_CANCEL` |
+
 ## How to add your own feature
 
 1. Copy the `backend/app/catalog/` folder as a starting pattern: `models.py` (your tables as SQLAlchemy models), `dao.py` (an abstract DAO plus at least an in-memory implementation for tests), `service.py` (your business rules, independent of HTTP and SQL), `controller.py` (thin FastAPI routes that call your service), `schemas.py` (request/response shapes).

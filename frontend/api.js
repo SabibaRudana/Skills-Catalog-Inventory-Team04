@@ -71,3 +71,56 @@ async function updateSkill(id, name, type, status) {
   }
   return toSkill(await response.json());
 }
+
+// --- General User: My Skills and Browse Skills ---
+
+// Returns every person, for the "Viewing as" dropdown.
+async function getPeople() {
+  const response = await fetch(`${API_BASE}/people`);
+  return response.json();
+}
+
+// Returns one person's own skills, whatever their status.
+async function getMySkills(personId) {
+  const response = await fetch(`${API_BASE}/people/${personId}/skills`);
+  return response.json();
+}
+
+// Returns the Approved catalog, optionally filtered by name search and
+// type, each with this person's status on it (null if they have none).
+async function browseSkills(personId, search, skillType) {
+  const params = new URLSearchParams({ personId });
+  if (search) params.set('search', search);
+  if (skillType) params.set('skillType', skillType);
+
+  const response = await fetch(`${API_BASE}/browse-skills?${params}`);
+  return response.json();
+}
+
+// Adds the skill to the person as Requested. Returns the saved row, or
+// { error: 'ALREADY_ON_PROFILE' } if it is already Requested or Approved.
+async function requestSkill(personId, skillId) {
+  const response = await fetch(`${API_BASE}/people/${personId}/skills`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ skillId: Number(skillId) }),
+  });
+
+  if (response.status === 409) {
+    return { error: 'ALREADY_ON_PROFILE' };
+  }
+  return response.json();
+}
+
+// Changes a Requested skill to Canceled. Returns the saved row, or
+// { error: 'CANNOT_CANCEL' } if it is not currently Requested.
+async function cancelRequest(personId, skillId) {
+  const response = await fetch(`${API_BASE}/people/${personId}/skills/${skillId}/cancel`, {
+    method: 'PUT',
+  });
+
+  if (response.status === 409) {
+    return { error: 'CANNOT_CANCEL' };
+  }
+  return response.json();
+}

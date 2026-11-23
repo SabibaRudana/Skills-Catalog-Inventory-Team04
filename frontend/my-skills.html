@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My skills</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="header">
+    <span class="header-title">Skills Catalog &amp; Inventory</span>
+    <div class="header-viewing-as">
+      <label for="person-select">Viewing as</label>
+      <select class="header-select" id="person-select"></select>
+    </div>
+  </header>
+
+  <main class="page">
+    <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; flex-wrap: wrap;">
+      <div>
+        <h1>My skills</h1>
+        <p class="page-subtitle">Your skills and where each one stands. You can cancel a request that is still waiting.</p>
+      </div>
+      <a class="btn btn-primary" href="browse.html">Browse skills</a>
+    </div>
+
+    <div id="my-skills-card"></div>
+  </main>
+
+  <script src="api.js"></script>
+  <script>
+    async function renderPersonSelect() {
+      const people = await getPeople();
+      const select = document.getElementById('person-select');
+
+      select.innerHTML = people
+        .map((person) => `<option value="${person.personId}">${person.personName}</option>`)
+        .join('');
+
+      let personId = localStorage.getItem('personId');
+      const hasStoredPerson = people.some((p) => String(p.personId) === personId);
+      if (!hasStoredPerson) {
+        personId = people.length > 0 ? String(people[0].personId) : '';
+        localStorage.setItem('personId', personId);
+      }
+      select.value = personId;
+
+      select.addEventListener('change', () => {
+        localStorage.setItem('personId', select.value);
+        renderMySkills();
+      });
+
+      return people.find((p) => String(p.personId) === personId);
+    }
+
+    async function renderMySkills() {
+      const personId = localStorage.getItem('personId');
+      const select = document.getElementById('person-select');
+      const personName = select.options[select.selectedIndex]
+        ? select.options[select.selectedIndex].text
+        : '';
+
+      const skills = await getMySkills(personId);
+      const cardEl = document.getElementById('my-skills-card');
+
+      if (skills.length === 0) {
+        cardEl.innerHTML = `
+          <div class="card">
+            <div class="card-title-row">
+              <h2 class="card-title">${personName}</h2>
+              <span class="card-count">0 skills</span>
+            </div>
+            <p class="empty-state">You have no skills yet. Browse skills to request one.</p>
+          </div>
+        `;
+        return;
+      }
+
+      const countLabel = skills.length === 1 ? '1 skill' : `${skills.length} skills`;
+      const card = document.createElement('div');
+      card.className = 'card';
+      card.innerHTML = `
+        <div class="card-title-row">
+          <h2 class="card-title">${personName}</h2>
+          <span class="card-count">${countLabel}</span>
+        </div>
+        <div class="gu-row header-row">
+          <span>Skill</span>
+          <span>Type</span>
+          <span>Status</span>
+          <span></span>
+        </div>
+      `;
+
+      for (const skill of skills) {
+        const row = document.createElement('div');
+        row.className = 'gu-row';
+
+        const isCanceled = skill.status === 'Canceled';
+        const tagClass =
+          skill.status === 'Approved'
+            ? 'tag-approved'
+            : skill.status === 'Requested'
+            ? 'tag-requested'
+            : 'tag-canceled';
+        const nameClass = isCanceled ? 'skill-name canceled' : 'skill-name';
+
+        const action =
+          skill.status === 'Requested'
+            ? `<button type="button" class="cancel-link" data-skill-id="${skill.skillId}">Cancel request</button>`
+            : '';
+
+        row.innerHTML = `
+          <span class="${nameClass}">${skill.skillName}</span>
+          <span>${skill.skillType}</span>
+          <span class="tag ${tagClass}">${skill.status}</span>
+          ${action}
+        `;
+        card.appendChild(row);
+      }
+
+      cardEl.innerHTML = '';
+      cardEl.appendChild(card);
+
+      cardEl.querySelectorAll('.cancel-link').forEach((button) => {
+        button.addEventListener('click', async () => {
+          const skillId = button.getAttribute('data-skill-id');
+          await cancelRequest(personId, skillId);
+          renderMySkills();
+        });
+      });
+    }
+
+    async function init() {
+      await renderPersonSelect();
+      await renderMySkills();
+    }
+
+    init();
+  </script>
+</body>
+</html>

@@ -45,6 +45,33 @@ select:focus {
   color: #F3EFE4;
 }
 
+/* "Viewing as" person picker in the header, on the General User pages */
+
+.header-viewing-as {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.header-viewing-as label {
+  margin: 0;
+  font-weight: 400;
+  font-size: 14px;
+  color: #F3EFE4;
+}
+
+.header-select {
+  height: 44px;
+  width: auto;
+  background: #000000;
+  color: #F3EFE4;
+  border: 1px solid #F3EFE4;
+  padding: 0 12px;
+  font-family: inherit;
+  font-size: 14px;
+  border-radius: 0;
+}
+
 /* Page layout */
 
 .page {
@@ -205,6 +232,15 @@ a {
   color: #71161B;
 }
 
+.tag-requested {
+  background: #FBE8BF;
+  color: #000000;
+}
+
+.not-on-profile {
+  color: #3F3F3F;
+}
+
 /* Forms */
 
 .form-group {
@@ -315,4 +351,60 @@ input[aria-invalid="true"] {
 .empty-state {
   font-size: 15px;
   color: #3F3F3F;
+}
+
+/* General User pages: My skills and Browse skills */
+
+.filter-row {
+  display: flex;
+  gap: 24px;
+  margin-bottom: 24px;
+  align-items: flex-end;
+}
+
+.filter-row .form-group {
+  margin-bottom: 0;
+}
+
+.filter-search {
+  flex: 1;
+}
+
+.filter-type {
+  width: 260px;
+}
+
+.gu-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 140px 140px 150px;
+  align-items: center;
+  justify-items: start;
+  gap: 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid #B3B3B3;
+}
+
+.gu-row.header-row {
+  font-size: 15px;
+  color: #3F3F3F;
+}
+
+.gu-row > :last-child {
+  justify-self: end;
+}
+
+.gu-row:last-child {
+  border-bottom: none;
+}
+
+.cancel-link {
+  color: #71161B;
+  font-weight: 500;
+  text-decoration: underline;
+  background: none;
+  border: none;
+  padding: 0;
+  font-size: 15px;
+  font-family: inherit;
+  cursor: pointer;
 }

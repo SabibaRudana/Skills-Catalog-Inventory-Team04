@@ -1,0 +1,16 @@
+# models.py — the one model this feature adds: Person. Skill and
+# PersonSkill already exist in app.catalog.models and are reused as-is.
+#
+# Shares the catalog feature's Base (same metadata), so this maps the
+# existing "person" table without touching any catalog file.
+
+from sqlalchemy import Column, Integer, String
+
+from app.catalog.models import Base
+
+
+class Person(Base):
+    __tablename__ = "person"
+
+    person_id = Column(Integer, primary_key=True)
+    person_name = Column(String(200), nullable=False)
