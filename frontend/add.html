@@ -9,7 +9,12 @@
 <body>
   <header class="header">
     <span class="header-title">Skills Catalog &amp; Inventory</span>
-    <span class="header-badge">Workforce Planner</span>
+    <div class="header-right">
+      <span class="header-badge">Workforce Planner</span>
+      <span>Signed in as <strong id="header-person-name"></strong></span>
+      <a class="header-link" href="my-skills.html">My skills</a>
+      <button type="button" class="header-signout-btn" id="signout-btn">Sign out</button>
+    </div>
   </header>
 
   <main class="page page-narrow">
@@ -49,60 +54,68 @@
   </main>
 
   <script src="api.js"></script>
+  <script src="session.js"></script>
   <script>
-    const form = document.getElementById('add-form');
-    const nameInput = document.getElementById('skill-name');
-    const typeSelect = document.getElementById('skill-type');
-    const nameHint = document.getElementById('name-hint');
-    const alertSlot = document.getElementById('alert-slot');
+    const session = requireAdmin();
 
-    function showDuplicateError(name, existingId) {
-      // Alert above the card pointing at the existing skill.
-      alertSlot.innerHTML = `
-        <div class="alert" role="alert">
-          <div>
-            <strong>This skill was not saved.</strong>
-            A skill named ${name} already exists. Edit the existing skill instead.
+    if (session) {
+      document.getElementById('header-person-name').textContent = session.personName;
+      document.getElementById('signout-btn').addEventListener('click', signOut);
+
+      const form = document.getElementById('add-form');
+      const nameInput = document.getElementById('skill-name');
+      const typeSelect = document.getElementById('skill-type');
+      const nameHint = document.getElementById('name-hint');
+      const alertSlot = document.getElementById('alert-slot');
+
+      const showDuplicateError = (name, existingId) => {
+        // Alert above the card pointing at the existing skill.
+        alertSlot.innerHTML = `
+          <div class="alert" role="alert">
+            <div>
+              <strong>This skill was not saved.</strong>
+              A skill named ${name} already exists. Edit the existing skill instead.
+            </div>
+            <a href="edit.html?id=${existingId}">Edit ${name}</a>
           </div>
-          <a href="edit.html?id=${existingId}">Edit ${name}</a>
-        </div>
-      `;
+        `;
 
-      // Mark the name field as invalid and swap its hint for the error text.
-      nameInput.setAttribute('aria-invalid', 'true');
-      nameHint.textContent = 'This name is already used. Each skill name must be unique.';
-      nameHint.classList.add('error-text');
-      nameHint.classList.remove('hint');
+        // Mark the name field as invalid and swap its hint for the error text.
+        nameInput.setAttribute('aria-invalid', 'true');
+        nameHint.textContent = 'This name is already used. Each skill name must be unique.';
+        nameHint.classList.add('error-text');
+        nameHint.classList.remove('hint');
+      };
+
+      const clearError = () => {
+        alertSlot.innerHTML = '';
+        nameInput.removeAttribute('aria-invalid');
+        nameHint.textContent = 'Each skill name must be unique.';
+        nameHint.classList.add('hint');
+        nameHint.classList.remove('error-text');
+      };
+
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        clearError();
+
+        const name = nameInput.value;
+        const type = typeSelect.value;
+
+        const result = await addSkill(name, type);
+
+        if (result.error === 'DUPLICATE_NAME') {
+          const skills = await getCatalog();
+          const existing = skills.find(
+            (skill) => skill.name.trim().toLowerCase() === name.trim().toLowerCase()
+          );
+          showDuplicateError(name.trim(), existing.id);
+          return;
+        }
+
+        window.location.href = 'index.html';
+      });
     }
-
-    function clearError() {
-      alertSlot.innerHTML = '';
-      nameInput.removeAttribute('aria-invalid');
-      nameHint.textContent = 'Each skill name must be unique.';
-      nameHint.classList.add('hint');
-      nameHint.classList.remove('error-text');
-    }
-
-    form.addEventListener('submit', async (event) => {
-      event.preventDefault();
-      clearError();
-
-      const name = nameInput.value;
-      const type = typeSelect.value;
-
-      const result = await addSkill(name, type);
-
-      if (result.error === 'DUPLICATE_NAME') {
-        const skills = await getCatalog();
-        const existing = skills.find(
-          (skill) => skill.name.trim().toLowerCase() === name.trim().toLowerCase()
-        );
-        showDuplicateError(name.trim(), existing.id);
-        return;
-      }
-
-      window.location.href = 'index.html';
-    });
   </script>
 </body>
 </html>
