@@ -5,6 +5,8 @@
 from abc import ABC, abstractmethod
 from typing import Optional
 
+from sqlalchemy.orm import Session
+
 from app.catalog.models import PersonSkill
 from app.myskills.models import Person
 
@@ -79,3 +81,33 @@ class InMemoryPersonSkillDAO(PersonSkillDAO):
     def add_person(self, person_id: int, person_name: str) -> None:
         """Test helper: adds a person so the service has someone to look up."""
         self._people.append(Person(person_id=person_id, person_name=person_name))
+
+
+class PostgresPersonSkillDAO(PersonSkillDAO):
+    """Talks to the real person and person_skill tables through SQLAlchemy."""
+
+    def __init__(self, db: Session):
+        self._db = db
+
+    def find_person(self, person_id: int) -> Optional[Person]:
+        return self._db.get(Person, person_id)
+
+    def list_people(self) -> list[Person]:
+        return self._db.query(Person).order_by(Person.person_id).all()
+
+    def find_person_skill(self, person_id: int, skill_id: int) -> Optional[PersonSkill]:
+        return self._db.get(PersonSkill, (person_id, skill_id))
+
+    def list_person_skills(self, person_id: int) -> list[PersonSkill]:
+        return self._db.query(PersonSkill).filter(PersonSkill.person_id == person_id).all()
+
+    def save_person_skill(self, person_skill: PersonSkill) -> PersonSkill:
+        self._db.add(person_skill)
+        self._db.commit()
+        self._db.refresh(person_skill)
+        return person_skill
+
+    def update_person_skill(self, person_skill: PersonSkill) -> PersonSkill:
+        self._db.commit()
+        self._db.refresh(person_skill)
+        return person_skill
