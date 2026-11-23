@@ -51,6 +51,13 @@ class CatalogService:
         """Number of person_skill rows for the skill with status Approved."""
         return self._dao.count_approved_resources(skill_id)
 
+    def get_skill(self, skill_id: int) -> Skill:
+        """Fetches one skill. Raises SkillNotFoundError if the id does not exist."""
+        skill = self._dao.find_by_id(skill_id)
+        if skill is None:
+            raise SkillNotFoundError(skill_id)
+        return skill
+
     def add_skill(self, name: str, skill_type: str) -> Skill:
         """Creates a new skill as Approved. Raises InvalidSkillNameError for
         an empty name and DuplicateSkillNameError for a name already in use."""

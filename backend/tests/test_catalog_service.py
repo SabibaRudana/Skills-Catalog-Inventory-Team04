@@ -71,6 +71,20 @@ def test_update_skill_not_found_raises(service):
         service.update_skill(999, "Java", "Technology", "Approved")
 
 
+def test_get_skill_returns_the_matching_skill(service):
+    skill = service.add_skill("Java", "Technology")
+
+    found = service.get_skill(skill.skill_id)
+
+    assert found.skill_id == skill.skill_id
+    assert found.skill_name == "Java"
+
+
+def test_get_skill_not_found_raises(service):
+    with pytest.raises(SkillNotFoundError):
+        service.get_skill(999)
+
+
 def test_cancel_skill_sets_status_canceled(service):
     skill = service.add_skill("Java", "Technology")
 
