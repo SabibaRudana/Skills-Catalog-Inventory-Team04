@@ -34,7 +34,21 @@ def test_get_people_returns_200(client):
     response = test_client.get("/api/people")
 
     assert response.status_code == 200
-    assert response.json() == [{"personId": 1, "personName": "Alex Morgan"}]
+    assert response.json() == [{"personId": 1, "personName": "Alex Morgan", "isAdmin": False}]
+
+
+def test_get_people_includes_is_admin_and_sorts_by_name(client):
+    test_client, _, person_skill_dao = client
+    person_skill_dao.add_person(2, "Zoe Baker")
+    person_skill_dao.add_person(3, "Monica Sullivan", is_admin=1)
+
+    response = test_client.get("/api/people")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert [p["personName"] for p in body] == ["Alex Morgan", "Monica Sullivan", "Zoe Baker"]
+    assert body[1]["isAdmin"] is True
+    assert body[0]["isAdmin"] is False
 
 
 def test_get_my_skills_unknown_person_returns_404(client):

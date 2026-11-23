@@ -78,9 +78,11 @@ class InMemoryPersonSkillDAO(PersonSkillDAO):
         # instance), so there is nothing extra to do here.
         return person_skill
 
-    def add_person(self, person_id: int, person_name: str) -> None:
+    def add_person(self, person_id: int, person_name: str, is_admin: int = 0) -> None:
         """Test helper: adds a person so the service has someone to look up."""
-        self._people.append(Person(person_id=person_id, person_name=person_name))
+        self._people.append(
+            Person(person_id=person_id, person_name=person_name, is_admin=is_admin)
+        )
 
 
 class PostgresPersonSkillDAO(PersonSkillDAO):
