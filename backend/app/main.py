@@ -10,11 +10,19 @@ from fastapi.staticfiles import StaticFiles
 
 from app.catalog.controller import router as catalog_router
 from app.catalog.service import DuplicateSkillNameError, InvalidSkillNameError, SkillNotFoundError
+from app.myskills.controller import router as myskills_router
+from app.myskills.service import (
+    AlreadyOnProfileError,
+    CannotCancelError,
+    PersonNotFoundError,
+    PersonSkillNotFoundError,
+)
 
 FRONTEND_DIR = Path(__file__).resolve().parent.parent.parent / "frontend"
 
 app = FastAPI(title="Workforce Planner API")
 app.include_router(catalog_router)
+app.include_router(myskills_router)
 
 
 @app.get("/health")
@@ -47,6 +55,47 @@ def handle_invalid_skill_name(request: Request, exc: InvalidSkillNameError):
     return JSONResponse(
         status_code=422,
         content={"error": "INVALID_NAME", "message": str(exc)},
+    )
+
+
+@app.exception_handler(PersonNotFoundError)
+def handle_person_not_found(request: Request, exc: PersonNotFoundError):
+    return JSONResponse(
+        status_code=404,
+        content={"error": "NOT_FOUND", "message": f"No person with id {exc.person_id}."},
+    )
+
+
+@app.exception_handler(PersonSkillNotFoundError)
+def handle_person_skill_not_found(request: Request, exc: PersonSkillNotFoundError):
+    return JSONResponse(
+        status_code=404,
+        content={
+            "error": "NOT_FOUND",
+            "message": f"Person {exc.person_id} has no request for skill {exc.skill_id}.",
+        },
+    )
+
+
+@app.exception_handler(AlreadyOnProfileError)
+def handle_already_on_profile(request: Request, exc: AlreadyOnProfileError):
+    return JSONResponse(
+        status_code=409,
+        content={
+            "error": "ALREADY_ON_PROFILE",
+            "message": f"Skill {exc.skill_id} is already on this person's profile.",
+        },
+    )
+
+
+@app.exception_handler(CannotCancelError)
+def handle_cannot_cancel(request: Request, exc: CannotCancelError):
+    return JSONResponse(
+        status_code=409,
+        content={
+            "error": "CANNOT_CANCEL",
+            "message": f"The request for skill {exc.skill_id} cannot be cancelled.",
+        },
     )
 
 
