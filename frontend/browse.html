@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Browse skills</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="header">
+    <span class="header-title">Skills Catalog &amp; Inventory</span>
+    <div class="header-viewing-as">
+      <label for="person-select">Viewing as</label>
+      <select class="header-select" id="person-select"></select>
+    </div>
+  </header>
+
+  <main class="page">
+    <a href="my-skills.html">Back to my skills</a>
+    <h1>Browse skills</h1>
+    <p class="page-subtitle">Request a skill to add it to your profile. Canceled skills are not shown.</p>
+
+    <div class="filter-row">
+      <div class="form-group filter-search">
+        <label for="search-input">Search skills</label>
+        <input type="text" id="search-input" placeholder="Search by skill name">
+      </div>
+      <div class="form-group filter-type">
+        <label for="type-select">Skill type</label>
+        <select id="type-select">
+          <option value="">All types</option>
+          <option value="Knowledge">Knowledge</option>
+          <option value="Experience">Experience</option>
+          <option value="Technology">Technology</option>
+          <option value="Other">Other</option>
+        </select>
+      </div>
+    </div>
+
+    <div id="browse-card"></div>
+  </main>
+
+  <script src="api.js"></script>
+  <script>
+    async function renderPersonSelect() {
+      const people = await getPeople();
+      const select = document.getElementById('person-select');
+
+      select.innerHTML = people
+        .map((person) => `<option value="${person.personId}">${person.personName}</option>`)
+        .join('');
+
+      let personId = localStorage.getItem('personId');
+      const hasStoredPerson = people.some((p) => String(p.personId) === personId);
+      if (!hasStoredPerson) {
+        personId = people.length > 0 ? String(people[0].personId) : '';
+        localStorage.setItem('personId', personId);
+      }
+      select.value = personId;
+
+      select.addEventListener('change', () => {
+        localStorage.setItem('personId', select.value);
+        renderBrowse();
+      });
+    }
+
+    function tagClassFor(status) {
+      if (status === 'Approved') return 'tag-approved';
+      if (status === 'Requested') return 'tag-requested';
+      return 'tag-canceled';
+    }
+
+    async function renderBrowse() {
+      const personId = localStorage.getItem('personId');
+      const search = document.getElementById('search-input').value;
+      const skillType = document.getElementById('type-select').value;
+
+      const skills = await browseSkills(personId, search, skillType);
+      const cardEl = document.getElementById('browse-card');
+
+      if (skills.length === 0) {
+        cardEl.innerHTML = `
+          <div class="card">
+            <div class="card-title-row">
+              <h2 class="card-title">Skills</h2>
+              <span class="card-count">0 skills</span>
+            </div>
+            <p class="empty-state">No skills match your search.</p>
+          </div>
+        `;
+        return;
+      }
+
+      const countLabel = skills.length === 1 ? '1 skill' : `${skills.length} skills`;
+      const card = document.createElement('div');
+      card.className = 'card';
+      card.innerHTML = `
+        <div class="card-title-row">
+          <h2 class="card-title">Skills</h2>
+          <span class="card-count">${countLabel}</span>
+        </div>
+        <div class="gu-row header-row">
+          <span>Skill</span>
+          <span>Type</span>
+          <span>Your status</span>
+          <span></span>
+        </div>
+      `;
+
+      for (const skill of skills) {
+        const row = document.createElement('div');
+        row.className = 'gu-row';
+
+        const canRequest = !skill.myStatus || skill.myStatus === 'Canceled';
+        const statusCell = skill.myStatus
+          ? `<span class="tag ${tagClassFor(skill.myStatus)}">${skill.myStatus}</span>`
+          : '<span class="not-on-profile">Not on profile</span>';
+        const action = canRequest
+          ? `<button type="button" class="btn btn-secondary" data-skill-id="${skill.skillId}">Request</button>`
+          : '';
+
+        row.innerHTML = `
+          <span class="skill-name">${skill.skillName}</span>
+          <span>${skill.skillType}</span>
+          ${statusCell}
+          ${action}
+        `;
+        card.appendChild(row);
+      }
+
+      cardEl.innerHTML = '';
+      cardEl.appendChild(card);
+
+      cardEl.querySelectorAll('[data-skill-id]').forEach((button) => {
+        button.addEventListener('click', async () => {
+          const skillId = button.getAttribute('data-skill-id');
+          await requestSkill(personId, skillId);
+          renderBrowse();
+        });
+      });
+    }
+
+    document.getElementById('search-input').addEventListener('input', renderBrowse);
+    document.getElementById('type-select').addEventListener('change', renderBrowse);
+
+    async function init() {
+      await renderPersonSelect();
+      await renderBrowse();
+    }
+
+    init();
+  </script>
+</body>
+</html>
