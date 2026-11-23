@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Skills catalog</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="header">
+    <span class="header-title">Skills Catalog &amp; Inventory</span>
+    <span class="header-badge">Workforce Planner</span>
+  </header>
+
+  <main class="page">
+    <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; flex-wrap: wrap;">
+      <div>
+        <h1>Skills catalog</h1>
+        <p class="page-subtitle" id="subtitle"></p>
+      </div>
+      <a class="btn btn-primary" href="add.html">Add new skill</a>
+    </div>
+
+    <div id="catalog"></div>
+  </main>
+
+  <script src="api.js"></script>
+  <script>
+    // The four skill types, in the order the catalog should show them.
+    const TYPE_ORDER = ['Technology', 'Experience', 'Knowledge', 'Other'];
+
+    function renderCatalog() {
+      const skills = getCatalog();
+      const catalogEl = document.getElementById('catalog');
+      const subtitleEl = document.getElementById('subtitle');
+
+      const typeCount = TYPE_ORDER.filter(
+        (type) => skills.some((skill) => skill.type === type)
+      ).length;
+      subtitleEl.textContent =
+        `${skills.length} skills in ${typeCount} types. The resource count shows people with the skill approved.`;
+
+      if (skills.length === 0) {
+        catalogEl.innerHTML = '<p class="empty-state">No skills yet. Add the first skill.</p>';
+        return;
+      }
+
+      const grid = document.createElement('div');
+      grid.className = 'card-grid';
+
+      for (const type of TYPE_ORDER) {
+        const skillsOfType = skills.filter((skill) => skill.type === type);
+        if (skillsOfType.length === 0) continue;
+        grid.appendChild(buildCard(type, skillsOfType));
+      }
+
+      catalogEl.innerHTML = '';
+      catalogEl.appendChild(grid);
+    }
+
+    function buildCard(type, skills) {
+      const card = document.createElement('section');
+      card.className = 'card';
+
+      const countLabel = skills.length === 1 ? '1 skill' : `${skills.length} skills`;
+      card.innerHTML = `
+        <div class="card-title-row">
+          <h2 class="card-title">${type}</h2>
+          <span class="card-count">${countLabel}</span>
+        </div>
+        <div class="skill-row header-row">
+          <span>Skill</span>
+          <span>Status</span>
+          <span class="skill-resources">Resources</span>
+          <span></span>
+        </div>
+      `;
+
+      for (const skill of skills) {
+        const row = document.createElement('div');
+        row.className = 'skill-row';
+
+        const isCanceled = skill.status === 'Canceled';
+        const tagClass = isCanceled ? 'tag-canceled' : 'tag-approved';
+        const nameClass = isCanceled ? 'skill-name canceled' : 'skill-name';
+
+        row.innerHTML = `
+          <span class="${nameClass}">${skill.name}</span>
+          <span class="tag ${tagClass}">${skill.status}</span>
+          <span class="skill-resources">${skill.resourceCount}</span>
+          <a href="edit.html?id=${skill.id}">Edit</a>
+        `;
+        card.appendChild(row);
+      }
+
+      return card;
+    }
+
+    renderCatalog();
+  </script>
+</body>
+</html>
