@@ -10,7 +10,7 @@ The backend and API for the Workforce Planner's skills catalog. It covers three 
 | WP-03 | Add a Skill to Catalog — create a skill with a name and type, saved as Approved; duplicate names are rejected |
 | WP-04 | Edit or Cancel a Skill — change name, type or status through one shared update; cancelling just sets status to Canceled |
 
-**Not included yet:** any other stakeholder group's features (those are separate, later work). There is no skill description field, no skill category management, and no login/auth.
+**Not included yet:** any other stakeholder group's features (those are separate, later work). There is no skill description field and no skill category management. Sign in is a temporary name picker, not real authentication — see "Sign in" below.
 
 The code is organized by feature (see `backend/app/catalog/`) so other stakeholder groups can add their own feature folder the same way — see "How to add your own feature" below.
 
@@ -159,7 +159,7 @@ Errors: `404` if the id doesn't exist, `409` for a duplicate name (same shape as
 
 Pages: `frontend/my-skills.html` (view your own skills, cancel a Requested one) and `frontend/browse.html` (search and filter the catalog, request a skill).
 
-**Viewing as:** there is no login yet. A "Viewing as" dropdown in the header picks which person you are; the choice is saved in the browser's `localStorage` and sent as `personId` with every request. A teammate builds the real login later.
+Who you are is decided by the temporary sign in — see "Sign in" below.
 
 | Method and path | Purpose | Success | Errors |
 |---|---|---|---|
@@ -168,6 +168,17 @@ Pages: `frontend/my-skills.html` (view your own skills, cancel a Requested one) 
 | `GET /api/browse-skills?personId=&search=&skillType=` | Approved skills, each with that person's status (`myStatus`, null if none) | 200 | |
 | `POST /api/people/{personId}/skills` body `{"skillId": 1}` | Request a skill | 201 | 404, 409 `ALREADY_ON_PROFILE` |
 | `PUT /api/people/{personId}/skills/{skillId}/cancel` | Cancel a Requested skill | 200 | 404, 409 `CANNOT_CANCEL` |
+
+## Sign in
+
+There are no passwords, because the sponsor's data model has none. `frontend/login.html` lets a person pick their own name from the real company directory (`GET /api/people`, 988 people) and signs them in as that person — no server session, just `personId`, `personName` and `isAdmin` saved in the browser's `localStorage`. Sign out clears those three values. The shared logic lives in `frontend/session.js` (`getSession`, `signIn`, `signOut`, `requireSignIn`, `requireAdmin`); every other page calls into it instead of handling sign in itself.
+
+**This is not secure.** Anyone can pick any name, including an admin's. It's a stand-in for the demo until a teammate adds real sign in (password or company login).
+
+**Which pages need what:**
+- `my-skills.html`, `browse.html` — anyone signed in.
+- `index.html`, `add.html`, `edit.html` (Workforce Planner) — signed in **and** an admin (`person.is_admin = 1`). A non-admin who tries is sent to `my-skills.html` instead.
+- Nobody signed in, on any of the above, or opening the site's root address (`/`): sent to `login.html`.
 
 ## How to add your own feature
 
