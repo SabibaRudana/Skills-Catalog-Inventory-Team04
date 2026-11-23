@@ -57,9 +57,9 @@ Requirements: Python 3.12+ (this project was built and tested on 3.13), PostgreS
    ```
    The app (frontend and API together) is now at `http://127.0.0.1:8000`. The automatic API docs are at `http://127.0.0.1:8000/docs`.
 
-7. **Run the tests**
+7. **Run the tests** (from `backend/`; `pytest.ini` sets `pythonpath` so plain `pytest` works too)
    ```bash
-   python -m pytest
+   pytest
    ```
 
 ## API
