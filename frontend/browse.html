@@ -77,17 +77,31 @@
           <h2 class="card-title">Skills</h2>
           <span class="card-count">${countLabel}</span>
         </div>
-        <div class="gu-row header-row">
-          <span>Skill</span>
-          <span>Type</span>
-          <span>Your status</span>
-          <span></span>
+        <div class="table-scroll">
+          <table class="data-table">
+            <colgroup>
+              <col>
+              <col style="width: 140px;">
+              <col style="width: 140px;">
+              <col style="width: 150px;">
+            </colgroup>
+            <thead>
+              <tr>
+                <th scope="col">Skill</th>
+                <th scope="col">Type</th>
+                <th scope="col">Your status</th>
+                <th scope="col" class="col-action"></th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
         </div>
       `;
 
+      const tbody = card.querySelector('tbody');
+
       for (const skill of skills) {
-        const row = document.createElement('div');
-        row.className = 'gu-row';
+        const row = document.createElement('tr');
 
         const canRequest = !skill.myStatus || skill.myStatus === 'Canceled';
         const statusCell = skill.myStatus
@@ -98,12 +112,12 @@
           : '';
 
         row.innerHTML = `
-          <span class="skill-name">${skill.skillName}</span>
-          <span>${skill.skillType}</span>
-          ${statusCell}
-          ${action}
+          <td class="skill-name">${skill.skillName}</td>
+          <td>${skill.skillType}</td>
+          <td>${statusCell}</td>
+          <td class="col-action">${action}</td>
         `;
-        card.appendChild(row);
+        tbody.appendChild(row);
       }
 
       cardEl.innerHTML = '';

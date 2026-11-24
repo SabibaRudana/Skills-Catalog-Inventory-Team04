@@ -113,11 +113,11 @@
       const rows = rejected
         .map(
           (r) => `
-            <div class="rejected-row">
-              <span>${r.row}</span>
-              <span>${r.value === '' ? '(empty)' : r.value}</span>
-              <span class="rejected-reason">${r.reason}</span>
-            </div>
+            <tr>
+              <td>${r.row}</td>
+              <td>${r.value === '' ? '(empty)' : r.value}</td>
+              <td class="rejected-reason">${r.reason}</td>
+            </tr>
           `
         )
         .join('');
@@ -125,12 +125,23 @@
       return `
         <h3 style="margin-top: 24px;">Rejected rows</h3>
         <p class="page-subtitle" style="margin-bottom: 16px;">Fix these in your file and upload it again. Rows that already imported are skipped.</p>
-        <div class="rejected-row header-row">
-          <span>Row</span>
-          <span>Value</span>
-          <span>Reason</span>
+        <div class="table-scroll">
+          <table class="data-table">
+            <colgroup>
+              <col style="width: 70px;">
+              <col style="width: 220px;">
+              <col>
+            </colgroup>
+            <thead>
+              <tr>
+                <th scope="col">Row</th>
+                <th scope="col">Value</th>
+                <th scope="col">Reason</th>
+              </tr>
+            </thead>
+            <tbody>${rows}</tbody>
+          </table>
         </div>
-        ${rows}
       `;
     }
 

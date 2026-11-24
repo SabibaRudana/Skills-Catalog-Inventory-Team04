@@ -26,7 +26,7 @@ function renderHeader(activePage) {
     .join('');
 
   document.getElementById('header-right').innerHTML = `
-    <span>Signed in as <strong>${session.personName}</strong></span>
+    <span>Signed in as&nbsp;<strong>${session.personName}</strong></span>
     ${items}
     <button type="button" class="header-signout-btn" id="signout-btn">Sign out</button>
   `;

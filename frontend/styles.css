@@ -189,31 +189,60 @@ a {
   color: #3F3F3F;
 }
 
-/* Skill table inside a card */
+/* Tables inside a card (catalog, My skills, Browse skills, rejected rows) */
 
-.skill-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 110px 100px 56px;
-  align-items: center;
-  justify-items: start;
-  gap: 16px;
-  padding: 12px 0;
-  border-bottom: 1px solid #B3B3B3;
+.table-scroll {
+  overflow-x: auto;
 }
 
-.skill-row.header-row {
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.data-table th,
+.data-table td {
+  text-align: left;
+  padding: 12px 16px;
+  height: 44px;
+  vertical-align: middle;
+}
+
+.data-table th:first-child,
+.data-table td:first-child {
+  padding-left: 0;
+}
+
+.data-table th:last-child,
+.data-table td:last-child {
+  padding-right: 0;
+}
+
+.data-table thead th {
   font-size: 15px;
+  font-weight: 400;
   color: #3F3F3F;
   border-bottom: 1px solid #B3B3B3;
 }
 
-.skill-row > :nth-child(3),
-.skill-row > :nth-child(4) {
-  justify-self: end;
+.data-table tbody td {
+  border-bottom: 1px solid #B3B3B3;
 }
 
-.skill-row:last-child {
+.data-table tbody tr:last-child td {
   border-bottom: none;
+}
+
+.data-table th.col-number,
+.data-table td.col-number {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.data-table th.col-action,
+.data-table td.col-action {
+  text-align: right;
 }
 
 .skill-name {
@@ -223,11 +252,6 @@ a {
 .skill-name.canceled {
   color: #3F3F3F;
   font-weight: 400;
-}
-
-.skill-resources {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
 }
 
 /* Status tags */
@@ -390,25 +414,6 @@ input[aria-invalid="true"] {
   opacity: 1;
 }
 
-.rejected-row {
-  display: grid;
-  grid-template-columns: 70px 220px minmax(0, 1fr);
-  align-items: start;
-  justify-items: start;
-  gap: 16px;
-  padding: 12px 0;
-  border-bottom: 1px solid #B3B3B3;
-}
-
-.rejected-row.header-row {
-  font-size: 15px;
-  color: #3F3F3F;
-}
-
-.rejected-row:last-child {
-  border-bottom: none;
-}
-
 .rejected-reason {
   color: #71161B;
 }
@@ -432,29 +437,6 @@ input[aria-invalid="true"] {
 
 .filter-type {
   width: 260px;
-}
-
-.gu-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 140px 140px 150px;
-  align-items: center;
-  justify-items: start;
-  gap: 16px;
-  padding: 12px 0;
-  border-bottom: 1px solid #B3B3B3;
-}
-
-.gu-row.header-row {
-  font-size: 15px;
-  color: #3F3F3F;
-}
-
-.gu-row > :last-child {
-  justify-self: end;
-}
-
-.gu-row:last-child {
-  border-bottom: none;
 }
 
 .cancel-link {
