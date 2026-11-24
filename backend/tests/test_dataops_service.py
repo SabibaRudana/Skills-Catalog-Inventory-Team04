@@ -1,11 +1,19 @@
 # Unit tests for DataOpsService, using InMemoryDataOpsDAO so no database
 # is needed.
 
+import io
+
+import openpyxl
 import pytest
 
 from app.catalog.models import PersonSkill, PersonSkillStatus, SkillStatus, SkillType
 from app.dataops.dao import InMemoryDataOpsDAO
-from app.dataops.service import DataOpsService, InvalidExportStatusError
+from app.dataops.service import (
+    DataOpsService,
+    InvalidExportStatusError,
+    MissingColumnError,
+    UnsupportedFileError,
+)
 
 
 @pytest.fixture
@@ -97,3 +105,120 @@ def test_export_inventory_status_filter(service, dao):
 def test_export_inventory_invalid_status_raises(service):
     with pytest.raises(InvalidExportStatusError):
         service.export_inventory("Deleted")
+
+
+def csv_bytes(*rows) -> bytes:
+    return ("\n".join(",".join(cell for cell in row) for row in rows)).encode("utf-8")
+
+
+def xlsx_bytes(*rows) -> bytes:
+    workbook = openpyxl.Workbook()
+    sheet = workbook.active
+    for row in rows:
+        sheet.append(row)
+    buffer = io.BytesIO()
+    workbook.save(buffer)
+    return buffer.getvalue()
+
+
+def test_import_skills_valid_rows_are_added(service):
+    file_bytes = csv_bytes(
+        ["Skill name", "Skill type"],
+        ["Data Analysis", "Technology"],
+        ["Negotiation", "Knowledge"],
+    )
+
+    result = service.import_skills("skills.csv", file_bytes)
+
+    assert result == {"added": 2, "skipped": 0, "rejected": []}
+
+
+def test_import_skills_bad_type_is_rejected(service):
+    file_bytes = csv_bytes(["Skill name", "Skill type"], ["Data Wrangling", "Tools"])
+
+    result = service.import_skills("skills.csv", file_bytes)
+
+    assert result["added"] == 0
+    assert result["rejected"] == [
+        {
+            "row": 2,
+            "value": "Data Wrangling",
+            "reason": 'Unknown skill type "Tools". Use Knowledge, Experience, Technology or Other.',
+        }
+    ]
+
+
+def test_import_skills_empty_name_is_rejected(service):
+    file_bytes = csv_bytes(["Skill name", "Skill type"], ["", "Technology"])
+
+    result = service.import_skills("skills.csv", file_bytes)
+
+    assert result["rejected"] == [{"row": 2, "value": "", "reason": "Skill name is missing."}]
+
+
+def test_import_skills_duplicate_in_file_is_rejected(service):
+    file_bytes = csv_bytes(
+        ["Skill name", "Skill type"],
+        ["Java", "Technology"],
+        ["Java", "Technology"],
+    )
+
+    result = service.import_skills("skills.csv", file_bytes)
+
+    assert result["added"] == 1
+    assert result["rejected"] == [
+        {"row": 3, "value": "Java", "reason": "Appears twice in this file. Only the first one is imported."}
+    ]
+
+
+def test_import_skills_already_in_catalog_is_skipped_and_unchanged(service, dao):
+    dao.add_skill("Java", SkillType.TECHNOLOGY.value)
+    file_bytes = csv_bytes(["Skill name", "Skill type"], ["Java", "Knowledge"])
+
+    result = service.import_skills("skills.csv", file_bytes)
+
+    assert result == {"added": 0, "skipped": 1, "rejected": []}
+    existing = dao.find_skill_by_name("Java")
+    assert existing.skill_type == SkillType.TECHNOLOGY.value
+
+
+def test_import_skills_missing_column_raises(service):
+    file_bytes = csv_bytes(["Skill name"], ["Java"])
+
+    with pytest.raises(MissingColumnError):
+        service.import_skills("skills.csv", file_bytes)
+
+
+def test_import_skills_unsupported_file_type_raises(service):
+    with pytest.raises(UnsupportedFileError):
+        service.import_skills("skills.txt", b"Skill name,Skill type\nJava,Technology")
+
+
+def test_import_skills_xlsx_works_like_csv(service):
+    file_bytes = xlsx_bytes(["Skill name", "Skill type"], ["Data Analysis", "Technology"])
+
+    result = service.import_skills("skills.xlsx", file_bytes)
+
+    assert result == {"added": 1, "skipped": 0, "rejected": []}
+
+
+def test_import_skills_corrupt_xlsx_raises_unsupported_file(service):
+    with pytest.raises(UnsupportedFileError):
+        service.import_skills("skills.xlsx", b"this is not a real xlsx file")
+
+
+def test_import_skills_empty_file_raises_missing_column(service):
+    with pytest.raises(MissingColumnError):
+        service.import_skills("skills.csv", b"")
+
+
+def test_import_skills_blank_row_is_skipped(service):
+    file_bytes = csv_bytes(
+        ["Skill name", "Skill type"],
+        ["", ""],
+        ["Java", "Technology"],
+    )
+
+    result = service.import_skills("skills.csv", file_bytes)
+
+    assert result == {"added": 1, "skipped": 0, "rejected": []}

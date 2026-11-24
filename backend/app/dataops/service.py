@@ -4,11 +4,19 @@
 
 import csv
 import io
+from pathlib import Path
 
+import openpyxl
+
+from app.catalog.models import Skill, SkillStatus, SkillType
 from app.dataops.dao import DataOpsDAO
 
 # "All" means no filter; the other three match person_skill or skill status.
 EXPORT_STATUSES = {"All", "Requested", "Approved", "Canceled"}
+
+VALID_SKILL_TYPES = {t.value for t in SkillType}
+
+SKILLS_IMPORT_COLUMNS = ["Skill name", "Skill type"]
 
 
 class InvalidExportStatusError(Exception):
@@ -17,6 +25,29 @@ class InvalidExportStatusError(Exception):
     def __init__(self, status: str):
         self.status = status
         super().__init__(f"'{status}' is not a valid status filter.")
+
+
+class UnsupportedFileError(Exception):
+    """Raised when the uploaded file is not a .csv or .xlsx file, or
+    cannot be read as one."""
+
+    def __init__(self, file_name: str):
+        self.file_name = file_name
+        super().__init__(f"'{file_name}' is not a CSV or Excel file.")
+
+
+class MissingColumnError(Exception):
+    """Raised when a required column heading is missing from the file."""
+
+    def __init__(self, column: str):
+        self.column = column
+        super().__init__(f"The column '{column}' is missing.")
+
+
+def _normalize_heading(heading) -> str:
+    """Lowercases and collapses extra spaces, so headings match ignoring
+    capital letters and spacing."""
+    return " ".join(str(heading).strip().lower().split())
 
 
 def _csv_safe(value) -> str:
@@ -78,3 +109,89 @@ class DataOpsService:
     def _validate_status(self, status: str | None) -> None:
         if status is not None and status not in EXPORT_STATUSES:
             raise InvalidExportStatusError(status)
+
+    def import_skills(self, file_name: str, file_bytes: bytes) -> dict:
+        """Adds each new skill from the file as Approved. A name already in
+        the catalog is skipped and left unchanged. Raises UnsupportedFileError
+        or MissingColumnError for a problem with the whole file."""
+        headings, rows = self._read_rows(file_name, file_bytes)
+        self._check_columns(headings, SKILLS_IMPORT_COLUMNS)
+
+        added = 0
+        skipped = 0
+        rejected = []
+        seen_names = set()
+
+        for row_number, row in rows:
+            name = row.get("skill name", "")
+            skill_type = row.get("skill type", "")
+
+            if not name:
+                rejected.append({"row": row_number, "value": name, "reason": "Skill name is missing."})
+                continue
+
+            if skill_type not in VALID_SKILL_TYPES:
+                rejected.append({
+                    "row": row_number,
+                    "value": name,
+                    "reason": f'Unknown skill type "{skill_type}". Use Knowledge, Experience, Technology or Other.',
+                })
+                continue
+
+            key = name.lower()
+            if key in seen_names:
+                rejected.append({
+                    "row": row_number,
+                    "value": name,
+                    "reason": "Appears twice in this file. Only the first one is imported.",
+                })
+                continue
+            seen_names.add(key)
+
+            if self._dao.find_skill_by_name(name) is not None:
+                skipped += 1
+                continue
+
+            self._dao.save_skill(Skill(skill_name=name, skill_type=skill_type, status=SkillStatus.APPROVED.value))
+            added += 1
+
+        return {"added": added, "skipped": skipped, "rejected": rejected}
+
+    def _read_rows(self, file_name: str, file_bytes: bytes) -> tuple[list[str], list[tuple[int, dict]]]:
+        """Reads a .csv or .xlsx file into (normalized headings, rows).
+        Each row is (spreadsheet row number, {normalized heading: value}).
+        The heading row is row 1, so the first data row is row 2.
+        Completely blank rows are skipped. Raises UnsupportedFileError if
+        the file is not a .csv or .xlsx, or cannot be read as one."""
+        extension = Path(file_name).suffix.lower()
+
+        try:
+            if extension == ".csv":
+                grid = list(csv.reader(io.StringIO(file_bytes.decode("utf-8-sig"))))
+            elif extension == ".xlsx":
+                workbook = openpyxl.load_workbook(io.BytesIO(file_bytes), data_only=True)
+                grid = [list(row) for row in workbook.worksheets[0].iter_rows(values_only=True)]
+            else:
+                raise UnsupportedFileError(file_name)
+        except UnsupportedFileError:
+            raise
+        except Exception as exc:
+            raise UnsupportedFileError(file_name) from exc
+
+        if not grid:
+            return [], []
+
+        headings = [_normalize_heading(h) for h in grid[0]]
+        rows = []
+        for row_number, raw_row in enumerate(grid[1:], start=2):
+            values = [("" if v is None else str(v)).strip() for v in raw_row]
+            if not any(values):
+                continue
+            rows.append((row_number, dict(zip(headings, values))))
+
+        return headings, rows
+
+    def _check_columns(self, headings: list[str], required: list[str]) -> None:
+        for column in required:
+            if _normalize_heading(column) not in headings:
+                raise MissingColumnError(column)
