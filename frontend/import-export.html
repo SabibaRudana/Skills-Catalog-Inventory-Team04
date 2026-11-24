@@ -9,12 +9,7 @@
 <body>
   <header class="header">
     <span class="header-title">Skills Catalog &amp; Inventory</span>
-    <div class="header-right">
-      <span>Signed in as <strong id="header-person-name"></strong></span>
-      <span class="header-badge">Business Operations</span>
-      <a class="header-link" href="index.html">Workforce Planner</a>
-      <button type="button" class="header-signout-btn" id="signout-btn">Sign out</button>
-    </div>
+    <div class="header-right" id="header-right"></div>
   </header>
 
   <main class="page" style="max-width: 1000px;">
@@ -85,6 +80,7 @@
 
   <script src="api.js"></script>
   <script src="session.js"></script>
+  <script src="header.js"></script>
   <script>
     const IMPORT_HINTS = {
       'skills': 'Columns: Skill name, Skill type (Knowledge, Experience, Technology or Other).',
@@ -209,8 +205,7 @@
       const session = requireAdmin();
       if (!session) return;
 
-      document.getElementById('header-person-name').textContent = session.personName;
-      document.getElementById('signout-btn').addEventListener('click', signOut);
+      renderHeader('business-operations');
 
       renderImportTypeHint();
     }

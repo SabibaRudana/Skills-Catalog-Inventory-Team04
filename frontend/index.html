@@ -9,13 +9,7 @@
 <body>
   <header class="header">
     <span class="header-title">Skills Catalog &amp; Inventory</span>
-    <div class="header-right">
-      <span class="header-badge">Workforce Planner</span>
-      <span>Signed in as <strong id="header-person-name"></strong></span>
-      <a class="header-link" href="my-skills.html">My skills</a>
-      <a class="header-link" href="import-export.html">Import / export</a>
-      <button type="button" class="header-signout-btn" id="signout-btn">Sign out</button>
-    </div>
+    <div class="header-right" id="header-right"></div>
   </header>
 
   <main class="page">
@@ -32,6 +26,7 @@
 
   <script src="api.js"></script>
   <script src="session.js"></script>
+  <script src="header.js"></script>
   <script>
     // The four skill types, in the order the catalog should show them.
     const TYPE_ORDER = ['Technology', 'Experience', 'Knowledge', 'Other'];
@@ -103,16 +98,11 @@
       return card;
     }
 
-    function renderHeader(session) {
-      document.getElementById('header-person-name').textContent = session.personName;
-      document.getElementById('signout-btn').addEventListener('click', signOut);
-    }
-
     function init() {
       const session = requireAdmin();
       if (!session) return;
 
-      renderHeader(session);
+      renderHeader('workforce-planner');
       renderCatalog();
     }
 

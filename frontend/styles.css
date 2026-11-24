@@ -45,7 +45,8 @@ select:focus {
   color: #F3EFE4;
 }
 
-/* Signed-in person info on the right of the header, on every page */
+/* Signed-in person info on the right of the header, on every page. Every
+   item (text, link, badge or button) is at least 44px tall. */
 
 .header-right {
   display: flex;
@@ -55,6 +56,12 @@ select:focus {
   color: #F3EFE4;
 }
 
+.header-right > * {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
 .header-link {
   color: #F3EFE4;
   font-weight: 500;
@@ -62,7 +69,6 @@ select:focus {
 }
 
 .header-signout-btn {
-  height: 44px;
   background: none;
   border: none;
   color: #F3EFE4;

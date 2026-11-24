@@ -9,11 +9,7 @@
 <body>
   <header class="header">
     <span class="header-title">Skills Catalog &amp; Inventory</span>
-    <div class="header-right">
-      <a class="header-link" id="wp-link" href="index.html" hidden>Workforce Planner</a>
-      <span>Signed in as <strong id="header-person-name"></strong></span>
-      <button type="button" class="header-signout-btn" id="signout-btn">Sign out</button>
-    </div>
+    <div class="header-right" id="header-right"></div>
   </header>
 
   <main class="page">
@@ -30,16 +26,9 @@
 
   <script src="api.js"></script>
   <script src="session.js"></script>
+  <script src="header.js"></script>
   <script>
     let session;
-
-    function renderHeader() {
-      document.getElementById('header-person-name').textContent = session.personName;
-      document.getElementById('signout-btn').addEventListener('click', signOut);
-      if (session.isAdmin) {
-        document.getElementById('wp-link').hidden = false;
-      }
-    }
 
     async function renderMySkills() {
       const personName = session.personName;
@@ -118,7 +107,7 @@
       session = requireSignIn();
       if (!session) return;
 
-      renderHeader();
+      renderHeader('my-skills');
       await renderMySkills();
     }
 
