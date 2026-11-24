@@ -17,12 +17,15 @@ from app.myskills.service import (
     PersonNotFoundError,
     PersonSkillNotFoundError,
 )
+from app.team.controller import router as team_router
+from app.team.service import AlreadyApprovedError, InvalidStatusChangeError, NotDirectReportError
 
 FRONTEND_DIR = Path(__file__).resolve().parent.parent.parent / "frontend"
 
 app = FastAPI(title="Workforce Planner API")
 app.include_router(catalog_router)
 app.include_router(myskills_router)
+app.include_router(team_router)
 
 
 @app.get("/health")
@@ -95,6 +98,39 @@ def handle_cannot_cancel(request: Request, exc: CannotCancelError):
         content={
             "error": "CANNOT_CANCEL",
             "message": f"The request for skill {exc.skill_id} cannot be cancelled.",
+        },
+    )
+
+
+@app.exception_handler(NotDirectReportError)
+def handle_not_direct_report(request: Request, exc: NotDirectReportError):
+    return JSONResponse(
+        status_code=403,
+        content={
+            "error": "NOT_DIRECT_REPORT",
+            "message": f"Person {exc.person_id} is not a direct report of manager {exc.manager_id}.",
+        },
+    )
+
+
+@app.exception_handler(AlreadyApprovedError)
+def handle_already_approved(request: Request, exc: AlreadyApprovedError):
+    return JSONResponse(
+        status_code=409,
+        content={
+            "error": "ALREADY_APPROVED",
+            "message": f"Skill {exc.skill_id} is already approved for this person.",
+        },
+    )
+
+
+@app.exception_handler(InvalidStatusChangeError)
+def handle_invalid_status_change(request: Request, exc: InvalidStatusChangeError):
+    return JSONResponse(
+        status_code=409,
+        content={
+            "error": "INVALID_CHANGE",
+            "message": f"That status change is not allowed for skill {exc.skill_id}.",
         },
     )
 
