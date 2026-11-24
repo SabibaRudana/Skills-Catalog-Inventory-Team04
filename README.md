@@ -9,8 +9,9 @@ SE4485 Group 4 project for Sabre Corporation. A web app that keeps a skills cata
 | Sign in | `login.html` | Everyone |
 | Workforce Planner | `index.html`, `add.html`, `edit.html` | Admins |
 | General User | `my-skills.html`, `browse.html` | Everyone |
+| Resource Manager | `team.html`, `team-member.html`, `pending.html` | Anyone with direct reports |
 
-Not built yet: Resource Manager, Organizational Leader, Business Operations.
+Not built yet: Organizational Leader, Business Operations.
 
 ## Run it
 
@@ -58,6 +59,7 @@ The sign in page lists the sponsor's 988 people. Type part of a name in "Find yo
 | Sign in as | You can use |
 |---|---|
 | An admin: Monica Sullivan, Evan Castillo, Eva McPherson, Foster Avila, Amiyah Wu, Kyson Salinas or Nicole McLean | Workforce Planner and General User |
+| Brantley Whitney (manages Kamryn Villa, Clay Li, Paige Santiago, Beckham Hubbard, Rosie Long, Jace Delgado and Alani Sandoval) | Resource Manager and General User |
 | Anyone else, for example Kamryn Villa | General User only |
 
 There are no passwords. Anyone can pick any name. This is a temporary stand-in for the demo, not real security.
@@ -69,6 +71,21 @@ cd backend
 source .venv/bin/activate    # Windows: .venv\Scripts\Activate.ps1
 python -m pytest
 ```
+
+## Resource Manager
+
+Pages: `team.html` (your direct reports, with approved/pending counts and a skill search), `team-member.html` (one person's skills — add, remove, bring back) and `pending.html` (approve or reject requests from your team).
+
+Sign in as Brantley Whitney to try it — he has 7 direct reports (see the table above). To see Pending requests do something, first create some Requested skills, either with `--demo` when seeding or by signing in as one of his reports in General User and requesting a skill there.
+
+| Method and path | Purpose | Success | Errors |
+|---|---|---|---|
+| `GET /api/managers/{managerId}/team?search=` | Your direct reports, with approved/pending counts | 200 | 404 |
+| `GET /api/managers/{managerId}/team/{personId}/skills` | One direct report's skills | 200 | 403, 404 |
+| `GET /api/managers/{managerId}/team/{personId}/assignable-skills` | Approved skills they don't already have | 200 | 403, 404 |
+| `POST /api/managers/{managerId}/team/{personId}/skills` body `{"skillId": 1}` | Add a skill, approved right away | 201 | 403, 404, 409 `ALREADY_APPROVED` |
+| `PUT /api/managers/{managerId}/team/{personId}/skills/{skillId}` body `{"status": "Approved"}` | Approve, reject, remove or bring back | 200 | 403 `NOT_DIRECT_REPORT`, 404, 409 `INVALID_CHANGE`, 422 |
+| `GET /api/managers/{managerId}/pending-requests` | Requested skills from your team | 200 | 404 |
 
 ## Add your own part
 
