@@ -16,6 +16,8 @@
     </div>
   </header>
 
+  <nav class="rm-tabs" id="rm-tabs"></nav>
+
   <main class="page" id="page-content">
     <a href="team.html">Back to my team</a>
     <div id="body-content"></div>
@@ -23,6 +25,7 @@
 
   <script src="api.js"></script>
   <script src="session.js"></script>
+  <script src="rm-tabs.js"></script>
   <script>
     let session;
     let personId;
@@ -161,6 +164,7 @@
       if (!session) return;
 
       renderHeader();
+      await renderRMTabs('team', session.personId);
 
       const params = new URLSearchParams(window.location.search);
       personId = params.get('personId');

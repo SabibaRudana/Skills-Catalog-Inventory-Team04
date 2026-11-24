@@ -9,7 +9,7 @@ SE4485 Group 4 project for Sabre Corporation. A web app that keeps a skills cata
 | Sign in | `login.html` | Everyone |
 | Workforce Planner | `index.html`, `add.html`, `edit.html` | Admins |
 | General User | `my-skills.html`, `browse.html` | Everyone |
-| Resource Manager | `team.html`, `team-member.html`, `pending.html` | Anyone with direct reports |
+| Resource Manager | `team.html`, `team-member.html`, `pending.html`, `find.html` | Anyone with direct reports |
 
 Not built yet: Organizational Leader, Business Operations.
 
@@ -74,7 +74,7 @@ python -m pytest
 
 ## Resource Manager
 
-Pages: `team.html` (your direct reports, with approved/pending counts and a skill search), `team-member.html` (one person's skills — add, remove, bring back) and `pending.html` (approve or reject requests from your team).
+Three tabs share a tab bar (`rm-tabs.js`): `team.html` (your direct reports, with approved/pending counts), `pending.html` (approve or reject requests from your team) and `find.html` (see who on your team has a given skill approved). `team-member.html` (one person's skills — add, remove, bring back) is reached from a "View profile" link and highlights the "My team" tab.
 
 Sign in as Brantley Whitney to try it — he has 7 direct reports (see the table above). To see Pending requests do something, first create some Requested skills, either with `--demo` when seeding or by signing in as one of his reports in General User and requesting a skill there.
 

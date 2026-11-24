@@ -16,28 +16,20 @@
     </div>
   </header>
 
-  <main class="page">
-    <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; flex-wrap: wrap;">
-      <div>
-        <h1>My team</h1>
-        <p class="page-subtitle">Your direct reports. Skill counts show approved skills only.</p>
-      </div>
-      <a class="btn btn-primary" id="pending-link" href="pending.html">Pending requests (0)</a>
-    </div>
+  <nav class="rm-tabs" id="rm-tabs"></nav>
 
-    <div class="form-group" style="max-width: 500px;">
-      <label for="search-input">Who has a skill?</label>
-      <input type="text" id="search-input" placeholder="Search your team by skill, for example Java">
-    </div>
+  <main class="page">
+    <h1>My team</h1>
+    <p class="page-subtitle">Your direct reports with their approved skills and pending requests.</p>
 
     <div id="team-card"></div>
   </main>
 
   <script src="api.js"></script>
   <script src="session.js"></script>
+  <script src="rm-tabs.js"></script>
   <script>
     let session;
-    let searchTimer;
 
     function renderHeader() {
       document.getElementById('header-person-name').textContent = session.personName;
@@ -45,24 +37,17 @@
     }
 
     async function renderTeam() {
-      const search = document.getElementById('search-input').value;
-      const team = await getTeam(session.personId, search);
+      const team = await getTeam(session.personId, null);
       const cardEl = document.getElementById('team-card');
 
-      const totalWaiting = team.reduce((sum, p) => sum + p.pendingCount, 0);
-      document.getElementById('pending-link').textContent = `Pending requests (${totalWaiting})`;
-
       if (team.length === 0) {
-        const message = search
-          ? 'No one on your team has that skill.'
-          : 'You have no direct reports.';
         cardEl.innerHTML = `
           <div class="card">
             <div class="card-title-row">
               <h2 class="card-title">${session.personName}'s team</h2>
               <span class="card-count">0 people</span>
             </div>
-            <p class="empty-state">${message}</p>
+            <p class="empty-state">You have no direct reports.</p>
           </div>
         `;
         return;
@@ -106,16 +91,12 @@
       cardEl.appendChild(card);
     }
 
-    document.getElementById('search-input').addEventListener('input', () => {
-      clearTimeout(searchTimer);
-      searchTimer = setTimeout(renderTeam, 300);
-    });
-
     async function init() {
       session = requireSignIn();
       if (!session) return;
 
       renderHeader();
+      await renderRMTabs('team', session.personId);
       await renderTeam();
     }
 

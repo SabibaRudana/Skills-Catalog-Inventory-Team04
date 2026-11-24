@@ -16,6 +16,8 @@
     </div>
   </header>
 
+  <nav class="rm-tabs" id="rm-tabs"></nav>
+
   <main class="page">
     <a href="team.html">Back to my team</a>
     <h1>Pending requests</h1>
@@ -26,6 +28,7 @@
 
   <script src="api.js"></script>
   <script src="session.js"></script>
+  <script src="rm-tabs.js"></script>
   <script>
     let session;
     let waitingCount = 0;
@@ -48,6 +51,7 @@
       const tagClass = status === 'Approved' ? 'tag-approved' : 'tag-canceled';
       row.querySelector('.row-actions').outerHTML = `<span class="tag ${tagClass}">${status}</span>`;
       updateWaitingCount(-1);
+      updateRMPendingTabCount(-1);
     }
 
     async function renderPending() {
@@ -112,6 +116,7 @@
       if (!session) return;
 
       renderHeader();
+      await renderRMTabs('pending', session.personId);
       await renderPending();
     }
 

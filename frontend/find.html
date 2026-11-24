@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Find by skill</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="header">
+    <span class="header-title">Skills Catalog &amp; Inventory</span>
+    <div class="header-right">
+      <span class="header-badge">Resource Manager</span>
+      <span>Signed in as <strong id="header-person-name"></strong></span>
+      <button type="button" class="header-signout-btn" id="signout-btn">Sign out</button>
+    </div>
+  </header>
+
+  <nav class="rm-tabs" id="rm-tabs"></nav>
+
+  <main class="page">
+    <h1>Find by skill</h1>
+    <p class="page-subtitle">See who on your team has a skill approved.</p>
+
+    <div class="form-group" style="max-width: 400px;">
+      <label for="skill-select">Skill</label>
+      <select id="skill-select"></select>
+    </div>
+
+    <div id="find-card"></div>
+  </main>
+
+  <script src="api.js"></script>
+  <script src="session.js"></script>
+  <script src="rm-tabs.js"></script>
+  <script>
+    let session;
+
+    function renderHeader() {
+      document.getElementById('header-person-name').textContent = session.personName;
+      document.getElementById('signout-btn').addEventListener('click', signOut);
+    }
+
+    async function renderResults(skillName) {
+      const team = await getTeam(session.personId, skillName);
+      const cardEl = document.getElementById('find-card');
+
+      if (team.length === 0) {
+        cardEl.innerHTML = `
+          <div class="card">
+            <div class="card-title-row">
+              <h2 class="card-title">${skillName}</h2>
+              <span class="card-count">0 people</span>
+            </div>
+            <p class="empty-state">No one on your team has this skill yet.</p>
+          </div>
+        `;
+        return;
+      }
+
+      const countLabel = team.length === 1 ? '1 person' : `${team.length} people`;
+      const card = document.createElement('div');
+      card.className = 'card';
+      card.innerHTML = `
+        <div class="card-title-row">
+          <h2 class="card-title">${skillName}</h2>
+          <span class="card-count">${countLabel}</span>
+        </div>
+        <div class="find-row header-row">
+          <span>Name</span>
+          <span>Status</span>
+          <span></span>
+        </div>
+      `;
+
+      for (const person of team) {
+        const row = document.createElement('div');
+        row.className = 'find-row';
+        row.innerHTML = `
+          <span class="skill-name">${person.personName}</span>
+          <span class="tag tag-approved">Approved</span>
+          <a href="team-member.html?personId=${person.personId}">View profile</a>
+        `;
+        card.appendChild(row);
+      }
+
+      cardEl.innerHTML = '';
+      cardEl.appendChild(card);
+    }
+
+    async function init() {
+      session = requireSignIn();
+      if (!session) return;
+
+      renderHeader();
+      await renderRMTabs('find', session.personId);
+
+      const catalog = await getCatalog();
+      const approvedSkills = catalog
+        .filter((skill) => skill.status === 'Approved')
+        .sort((a, b) => a.name.localeCompare(b.name));
+
+      const select = document.getElementById('skill-select');
+      select.innerHTML = approvedSkills.map((skill) => `<option value="${skill.name}">${skill.name}</option>`).join('');
+
+      select.addEventListener('change', () => renderResults(select.value));
+
+      if (approvedSkills.length > 0) {
+        await renderResults(approvedSkills[0].name);
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>

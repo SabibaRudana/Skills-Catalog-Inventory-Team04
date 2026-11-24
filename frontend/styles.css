@@ -490,3 +490,65 @@ input[aria-invalid="true"] {
   display: flex;
   gap: 12px;
 }
+
+/* Resource Manager: shared tab bar (team.html, team-member.html,
+   pending.html, find.html). Rendered by rm-tabs.js. */
+
+.rm-tabs {
+  background: #FFFFFF;
+  border-bottom: 1px solid #000000;
+  display: flex;
+  padding: 0 40px;
+}
+
+.rm-tab {
+  display: inline-flex;
+  align-items: center;
+  min-height: 52px;
+  padding: 0 16px;
+  color: #3F3F3F;
+  font-weight: 500;
+  text-decoration: none;
+  border-bottom: 3px solid transparent;
+}
+
+.rm-tab-active {
+  color: #000000;
+  font-weight: 600;
+  border-bottom-color: #E2553C;
+}
+
+.rm-tab-count {
+  background: #FBE8BF;
+  color: #000000;
+  font-weight: 600;
+  font-size: 13px;
+  padding: 2px 8px;
+  margin-left: 8px;
+}
+
+/* Resource Manager: Find by skill page. Status (2nd column) and View
+   profile (3rd column) start at the heading's left edge / right edge. */
+
+.find-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 140px 110px;
+  align-items: center;
+  justify-items: start;
+  gap: 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid #B3B3B3;
+}
+
+.find-row.header-row {
+  font-size: 15px;
+  color: #3F3F3F;
+}
+
+.find-row > :nth-child(3) {
+  justify-self: end;
+}
+
+.find-row:last-child {
+  border-bottom: none;
+}
