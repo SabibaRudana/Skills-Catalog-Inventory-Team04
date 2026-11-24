@@ -9,8 +9,9 @@ SE4485 Group 4 project for Sabre Corporation. A web app that keeps a skills cata
 | Sign in | `login.html` | Everyone |
 | Workforce Planner | `index.html`, `add.html`, `edit.html` | Admins |
 | General User | `my-skills.html`, `browse.html` | Everyone |
+| Business Operations | `import-export.html` | Admins |
 
-Not built yet: Resource Manager, Organizational Leader, Business Operations.
+Not built yet: Resource Manager, Organizational Leader.
 
 ## Run it
 
@@ -57,7 +58,7 @@ The sign in page lists the sponsor's 988 people. Type part of a name in "Find yo
 
 | Sign in as | You can use |
 |---|---|
-| An admin: Monica Sullivan, Evan Castillo, Eva McPherson, Foster Avila, Amiyah Wu, Kyson Salinas or Nicole McLean | Workforce Planner and General User |
+| An admin: Monica Sullivan, Evan Castillo, Eva McPherson, Foster Avila, Amiyah Wu, Kyson Salinas or Nicole McLean | Workforce Planner, Business Operations and General User |
 | Anyone else, for example Kamryn Villa | General User only |
 
 There are no passwords. Anyone can pick any name. This is a temporary stand-in for the demo, not real security.
@@ -75,6 +76,21 @@ This also runs the 26 database rule tests (`tests/test_database_rules.py`) when 
 ## Already ran setup before the database update?
 
 Pull the latest code, then run `./setup.sh` again. `schema.sql` only adds the new tables and columns and keeps all your data. The Windows equivalent is `psql -U postgres -d workforce_planner -f schema.sql`, then the seed command above.
+
+## Business Operations
+
+One page, `import-export.html`: upload a CSV or Excel file of skills or resource skills, see what was added/skipped/rejected and why, or download the catalog or inventory as a CSV. Sign in as an admin, for example Monica Sullivan.
+
+Two sample files in `backend/sample_files/` to try it with:
+- `skills-sample.csv` — a few new skills, one with a bad type, one duplicate name within the file, one skill already in the catalog (Java), and one empty name.
+- `resource-skills-sample.csv` — real people (Kamryn Villa, Clay Li, Paige Santiago) with real skills, plus an unknown person, an unknown skill and a duplicate pair.
+
+| Method and path | Purpose | Success | Errors |
+|---|---|---|---|
+| `POST /api/imports/skills` (multipart field `file`) | Import skills | 200 | 422 `UNSUPPORTED_FILE`, 422 `MISSING_COLUMN` |
+| `POST /api/imports/resource-skills` (multipart field `file`) | Import resource skills | 200 | 422 `UNSUPPORTED_FILE`, 422 `MISSING_COLUMN` |
+| `GET /api/exports/skills-catalog?status=` | Download the catalog as CSV | 200 (`text/csv`) | 422 `INVALID_STATUS` |
+| `GET /api/exports/skills-inventory?status=` | Download the inventory as CSV | 200 (`text/csv`) | 422 `INVALID_STATUS` |
 
 ## Add your own part
 

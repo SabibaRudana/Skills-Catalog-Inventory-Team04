@@ -9,12 +9,7 @@
 <body>
   <header class="header">
     <span class="header-title">Skills Catalog &amp; Inventory</span>
-    <div class="header-right">
-      <span class="header-badge">Workforce Planner</span>
-      <span>Signed in as <strong id="header-person-name"></strong></span>
-      <a class="header-link" href="my-skills.html">My skills</a>
-      <button type="button" class="header-signout-btn" id="signout-btn">Sign out</button>
-    </div>
+    <div class="header-right" id="header-right"></div>
   </header>
 
   <main class="page">
@@ -31,6 +26,7 @@
 
   <script src="api.js"></script>
   <script src="session.js"></script>
+  <script src="header.js"></script>
   <script>
     // The four skill types, in the order the catalog should show them.
     const TYPE_ORDER = ['Technology', 'Experience', 'Knowledge', 'Other'];
@@ -74,44 +70,53 @@
           <h2 class="card-title">${type}</h2>
           <span class="card-count">${countLabel}</span>
         </div>
-        <div class="skill-row header-row">
-          <span>Skill</span>
-          <span>Status</span>
-          <span class="skill-resources">Resources</span>
-          <span></span>
+        <div class="table-scroll">
+          <table class="data-table">
+            <colgroup>
+              <col>
+              <col style="width: 110px;">
+              <col style="width: 100px;">
+              <col style="width: 56px;">
+            </colgroup>
+            <thead>
+              <tr>
+                <th scope="col">Skill</th>
+                <th scope="col">Status</th>
+                <th scope="col" class="col-number">Resources</th>
+                <th scope="col" class="col-action"></th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
         </div>
       `;
 
+      const tbody = card.querySelector('tbody');
+
       for (const skill of skills) {
-        const row = document.createElement('div');
-        row.className = 'skill-row';
+        const row = document.createElement('tr');
 
         const isCanceled = skill.status === 'Canceled';
         const tagClass = isCanceled ? 'tag-canceled' : 'tag-approved';
         const nameClass = isCanceled ? 'skill-name canceled' : 'skill-name';
 
         row.innerHTML = `
-          <span class="${nameClass}">${skill.name}</span>
-          <span class="tag ${tagClass}">${skill.status}</span>
-          <span class="skill-resources">${skill.resourceCount}</span>
-          <a href="edit.html?id=${skill.id}">Edit</a>
+          <td class="${nameClass}">${skill.name}</td>
+          <td><span class="tag ${tagClass}">${skill.status}</span></td>
+          <td class="col-number">${skill.resourceCount}</td>
+          <td class="col-action"><a href="edit.html?id=${skill.id}">Edit</a></td>
         `;
-        card.appendChild(row);
+        tbody.appendChild(row);
       }
 
       return card;
-    }
-
-    function renderHeader(session) {
-      document.getElementById('header-person-name').textContent = session.personName;
-      document.getElementById('signout-btn').addEventListener('click', signOut);
     }
 
     function init() {
       const session = requireAdmin();
       if (!session) return;
 
-      renderHeader(session);
+      renderHeader('workforce-planner');
       renderCatalog();
     }
 

@@ -9,12 +9,7 @@
 <body>
   <header class="header">
     <span class="header-title">Skills Catalog &amp; Inventory</span>
-    <div class="header-right">
-      <span class="header-badge">Workforce Planner</span>
-      <span>Signed in as <strong id="header-person-name"></strong></span>
-      <a class="header-link" href="my-skills.html">My skills</a>
-      <button type="button" class="header-signout-btn" id="signout-btn">Sign out</button>
-    </div>
+    <div class="header-right" id="header-right"></div>
   </header>
 
   <main class="page page-narrow">
@@ -66,13 +61,13 @@
 
   <script src="api.js"></script>
   <script src="session.js"></script>
+  <script src="header.js"></script>
   <script>
     async function init() {
       const session = requireAdmin();
       if (!session) return;
 
-      document.getElementById('header-person-name').textContent = session.personName;
-      document.getElementById('signout-btn').addEventListener('click', signOut);
+      renderHeader('workforce-planner');
 
       const params = new URLSearchParams(window.location.search);
       const skillId = params.get('id');

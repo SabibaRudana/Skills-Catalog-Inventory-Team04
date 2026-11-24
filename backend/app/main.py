@@ -10,6 +10,8 @@ from fastapi.staticfiles import StaticFiles
 
 from app.catalog.controller import router as catalog_router
 from app.catalog.service import DuplicateSkillNameError, InvalidSkillNameError, SkillNotFoundError
+from app.dataops.controller import router as dataops_router
+from app.dataops.service import InvalidExportStatusError, MissingColumnError, UnsupportedFileError
 from app.myskills.controller import router as myskills_router
 from app.myskills.service import (
     AlreadyOnProfileError,
@@ -23,6 +25,7 @@ FRONTEND_DIR = Path(__file__).resolve().parent.parent.parent / "frontend"
 app = FastAPI(title="Workforce Planner API")
 app.include_router(catalog_router)
 app.include_router(myskills_router)
+app.include_router(dataops_router)
 
 
 @app.get("/health")
@@ -96,6 +99,30 @@ def handle_cannot_cancel(request: Request, exc: CannotCancelError):
             "error": "CANNOT_CANCEL",
             "message": f"The request for skill {exc.skill_id} cannot be cancelled.",
         },
+    )
+
+
+@app.exception_handler(UnsupportedFileError)
+def handle_unsupported_file(request: Request, exc: UnsupportedFileError):
+    return JSONResponse(
+        status_code=422,
+        content={"error": "UNSUPPORTED_FILE", "message": str(exc)},
+    )
+
+
+@app.exception_handler(MissingColumnError)
+def handle_missing_column(request: Request, exc: MissingColumnError):
+    return JSONResponse(
+        status_code=422,
+        content={"error": "MISSING_COLUMN", "message": str(exc)},
+    )
+
+
+@app.exception_handler(InvalidExportStatusError)
+def handle_invalid_export_status(request: Request, exc: InvalidExportStatusError):
+    return JSONResponse(
+        status_code=422,
+        content={"error": "INVALID_STATUS", "message": str(exc)},
     )
 
 

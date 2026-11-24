@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Import and export</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="header">
+    <span class="header-title">Skills Catalog &amp; Inventory</span>
+    <div class="header-right" id="header-right"></div>
+  </header>
+
+  <main class="page" style="max-width: 1000px;">
+    <h1>Import and export</h1>
+    <p class="page-subtitle">Add data from a file, or download what is in the system.</p>
+
+    <div class="card">
+      <div class="card-title-row">
+        <h2 class="card-title">Import</h2>
+      </div>
+
+      <div id="import-alert-slot"></div>
+
+      <div style="display: flex; gap: 24px; flex-wrap: wrap;">
+        <div class="form-group" style="flex: 1; min-width: 280px;">
+          <label for="import-type-select">What are you importing?</label>
+          <select id="import-type-select">
+            <option value="skills">Skills</option>
+            <option value="resource-skills">Resource skills</option>
+          </select>
+          <p class="hint" id="import-type-hint"></p>
+        </div>
+        <div class="form-group" style="flex: 1; min-width: 280px;">
+          <label for="file-input">File (CSV or Excel)</label>
+          <input type="file" id="file-input" accept=".csv,.xlsx">
+          <p class="hint">Each row is fully imported or fully rejected.</p>
+        </div>
+      </div>
+
+      <hr class="divider">
+
+      <button type="button" class="btn btn-primary" id="import-btn" disabled>Import file</button>
+
+      <div id="import-result-slot"></div>
+    </div>
+
+    <div class="card" style="margin-top: 24px;">
+      <div class="card-title-row">
+        <h2 class="card-title">Export</h2>
+      </div>
+
+      <div style="display: flex; gap: 24px; flex-wrap: wrap;">
+        <div class="form-group" style="flex: 1; min-width: 280px;">
+          <label for="export-dataset-select">What do you want to download?</label>
+          <select id="export-dataset-select">
+            <option value="catalog">Skills catalog</option>
+            <option value="inventory">Skills inventory</option>
+          </select>
+        </div>
+        <div class="form-group" style="flex: 1; min-width: 280px;">
+          <label for="export-status-select">Status (optional)</label>
+          <select id="export-status-select">
+            <option value="All">All</option>
+            <option value="Requested">Requested</option>
+            <option value="Approved">Approved</option>
+            <option value="Canceled">Canceled</option>
+          </select>
+        </div>
+      </div>
+
+      <hr class="divider">
+
+      <button type="button" class="btn btn-primary" id="download-btn">Download CSV</button>
+
+      <div id="export-note-slot"></div>
+    </div>
+  </main>
+
+  <script src="api.js"></script>
+  <script src="session.js"></script>
+  <script src="header.js"></script>
+  <script>
+    const IMPORT_HINTS = {
+      'skills': 'Columns: Skill name, Skill type (Knowledge, Experience, Technology or Other).',
+      'resource-skills': 'Columns: Person name, Skill name. Imported skills are approved right away.',
+    };
+
+    const typeSelect = document.getElementById('import-type-select');
+    const fileInput = document.getElementById('file-input');
+    const importBtn = document.getElementById('import-btn');
+    const importTypeHint = document.getElementById('import-type-hint');
+    const importAlertSlot = document.getElementById('import-alert-slot');
+    const importResultSlot = document.getElementById('import-result-slot');
+
+    function renderImportTypeHint() {
+      importTypeHint.textContent = IMPORT_HINTS[typeSelect.value];
+    }
+
+    function clearImportState() {
+      fileInput.value = '';
+      importBtn.disabled = true;
+      importAlertSlot.innerHTML = '';
+      importResultSlot.innerHTML = '';
+    }
+
+    function renderRejectedRows(rejected) {
+      if (rejected.length === 0) {
+        return '<p class="empty-state">No rejected rows.</p>';
+      }
+
+      const rows = rejected
+        .map(
+          (r) => `
+            <tr>
+              <td>${r.row}</td>
+              <td>${r.value === '' ? '(empty)' : r.value}</td>
+              <td class="rejected-reason">${r.reason}</td>
+            </tr>
+          `
+        )
+        .join('');
+
+      return `
+        <h3 style="margin-top: 24px;">Rejected rows</h3>
+        <p class="page-subtitle" style="margin-bottom: 16px;">Fix these in your file and upload it again. Rows that already imported are skipped.</p>
+        <div class="table-scroll">
+          <table class="data-table">
+            <colgroup>
+              <col style="width: 70px;">
+              <col style="width: 220px;">
+              <col>
+            </colgroup>
+            <thead>
+              <tr>
+                <th scope="col">Row</th>
+                <th scope="col">Value</th>
+                <th scope="col">Reason</th>
+              </tr>
+            </thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function renderImportResult(fileName, result) {
+      const skippedTag =
+        result.skipped > 0 ? `<span class="tag tag-skipped">${result.skipped} already there</span>` : '';
+
+      importResultSlot.innerHTML = `
+        <hr class="divider">
+        <div role="status">
+          <h3>Import finished</h3>
+          <p class="page-subtitle">${fileName}</p>
+          <div style="display: flex; gap: 12px; margin-bottom: 16px;">
+            <span class="tag tag-approved">${result.added} rows added</span>
+            <span class="tag tag-canceled">${result.rejected.length} rows rejected</span>
+            ${skippedTag}
+          </div>
+          ${renderRejectedRows(result.rejected)}
+        </div>
+      `;
+    }
+
+    function renderImportError(message) {
+      importAlertSlot.innerHTML = `
+        <div class="alert" role="alert">
+          <div><strong>This file was not imported.</strong> ${message}</div>
+        </div>
+      `;
+    }
+
+    typeSelect.addEventListener('change', () => {
+      renderImportTypeHint();
+      clearImportState();
+    });
+
+    fileInput.addEventListener('change', () => {
+      importBtn.disabled = fileInput.files.length === 0;
+    });
+
+    importBtn.addEventListener('click', async () => {
+      const file = fileInput.files[0];
+      if (!file) return;
+
+      importAlertSlot.innerHTML = '';
+      importResultSlot.innerHTML = '';
+
+      const result =
+        typeSelect.value === 'skills'
+          ? await importSkillsFile(file)
+          : await importResourceSkillsFile(file);
+
+      if (result.error) {
+        renderImportError(result.message);
+        return;
+      }
+
+      renderImportResult(file.name, result);
+    });
+
+    document.getElementById('download-btn').addEventListener('click', () => {
+      const dataset = document.getElementById('export-dataset-select').value;
+      const status = document.getElementById('export-status-select').value;
+      const fileName = dataset === 'catalog' ? 'skills-catalog.csv' : 'skills-inventory.csv';
+
+      window.location.href = getExportUrl(dataset, status);
+
+      document.getElementById('export-note-slot').innerHTML =
+        `<div class="success-note" role="status">${fileName} is ready.</div>`;
+    });
+
+    function init() {
+      const session = requireAdmin();
+      if (!session) return;
+
+      renderHeader('business-operations');
+
+      renderImportTypeHint();
+    }
+
+    init();
+  </script>
+</body>
+</html>
