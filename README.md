@@ -39,7 +39,7 @@ copy .env.example .env
 4. Open `.env` and set `DATABASE_URL=postgresql+psycopg://postgres:YOURPASSWORD@localhost:5432/workforce_planner`
 5. Then run:
 ```powershell
-python scripts\seed_from_xlsx.py "..\sample data\<spreadsheet name>.xlsx" --demo
+python scripts\seed_from_xlsx.py "..\sample data\<spreadsheet name>.xlsx" --sample
 uvicorn app.main:app --reload
 ```
 To start again later: `cd backend`, `.venv\Scripts\Activate.ps1`, `uvicorn app.main:app --reload`.
@@ -70,14 +70,22 @@ source .venv/bin/activate    # Windows: .venv\Scripts\Activate.ps1
 python -m pytest
 ```
 
+This also runs the 26 database rule tests (`tests/test_database_rules.py`) when `.env` points at your database. They never change your data. Without a database they are skipped.
+
+## Already ran setup before the database update?
+
+Pull the latest code, then run `./setup.sh` again. `schema.sql` only adds the new tables and columns and keeps all your data. The Windows equivalent is `psql -U postgres -d workforce_planner -f schema.sql`, then the seed command above.
+
 ## Add your own part
 
 1. Copy the folder `backend/app/catalog/` and rename it. It has `models.py`, `dao.py`, `service.py`, `controller.py` and `schemas.py`.
-2. Add any new tables to `backend/schema.sql`.
+2. Check `backend/db/queries.sql` first: it has ready SQL for the Resource Manager, Organizational Leader, Business Operations and other remaining use cases. Add any new tables to `backend/schema.sql` (see `backend/db/README.md`).
 3. In `backend/app/main.py`, add your router with `app.include_router(...)`. Register your own error types the same way the existing ones are.
 4. Put your pages in `frontend/` and call `requireSignIn()` from `session.js` at the top of each page.
 5. Write unit tests in `backend/tests/` using your in-memory DAO, so they do not need PostgreSQL.
 
 ## Data
+
+The database is described in `backend/db/README.md`: every table, the rules the database enforces on its own, and the error codes to catch.
 
 The sponsor's spreadsheet in `sample data/` is the source of truth for tables and allowed values. If anything here disagrees with it, the spreadsheet wins.

@@ -68,7 +68,7 @@ else
   echo ".env already exists, skipping."
 fi
 
-# Seed data, including a few demo person_skill rows. Safe to run more than once.
-python scripts/seed_from_xlsx.py "$XLSX_PATH" --demo
+# Seed data with about 2,000 sample person_skill rows. Safe to run again.
+python scripts/seed_from_xlsx.py "$XLSX_PATH" --sample
 
 echo "Setup done. Now run ./run.sh"

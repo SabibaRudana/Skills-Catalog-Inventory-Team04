@@ -1,13 +1,18 @@
-"""Loads the Organization, Person and Skill sheets from the sponsor's
-spreadsheet into PostgreSQL. Safe to run more than once: existing rows are
-updated instead of duplicated.
+"""Loads the Organization, Person, Skill, Project and Project Skill Required
+sheets from the sponsor's spreadsheet into PostgreSQL. Safe to run more than
+once: existing rows are updated instead of duplicated.
 
 Usage:
-    python scripts/seed_from_xlsx.py path/to/data.xlsx [--demo]
+    python scripts/seed_from_xlsx.py path/to/data.xlsx [--demo | --sample]
+
+    --demo    adds 4 sample person_skill rows
+    --sample  adds about 2,000 sample person_skill rows (same rows every run)
 """
 
 import argparse
+import random
 import sys
+from datetime import datetime, timedelta
 from pathlib import Path
 
 # Lets this script import "app" when run directly as a file, since its own
@@ -113,10 +118,105 @@ def seed_demo_person_skills(conn):
         )
 
 
+def seed_projects(conn, project_sheet, project_skill_sheet):
+    for row in project_sheet.iter_rows(min_row=2, values_only=True):
+        project_id, project_name, status, organization_id, start_date, end_date = row[:6]
+        if project_id is None:
+            continue
+        conn.execute(
+            text("""
+                INSERT INTO project (project_id, project_name, status, project_owning_organization_id,
+                                     project_start_date, project_end_date)
+                VALUES (:id, :name, :status, :org_id, :start_date, :end_date)
+                ON CONFLICT (project_id) DO UPDATE
+                SET project_name = EXCLUDED.project_name,
+                    status = EXCLUDED.status,
+                    project_owning_organization_id = EXCLUDED.project_owning_organization_id,
+                    project_start_date = EXCLUDED.project_start_date,
+                    project_end_date = EXCLUDED.project_end_date
+            """),
+            {"id": project_id, "name": project_name, "status": status, "org_id": organization_id,
+             "start_date": start_date, "end_date": end_date},
+        )
+    conn.execute(text("SELECT setval('project_project_id_seq', (SELECT MAX(project_id) FROM project))"))
+
+    for row in project_skill_sheet.iter_rows(min_row=2, values_only=True):
+        project_id, skill_id, status = row[:3]
+        if project_id is None:
+            continue
+        conn.execute(
+            text("""
+                INSERT INTO project_skill_required (project_id, skill_id, status)
+                VALUES (:project_id, :skill_id, :status)
+                ON CONFLICT (project_id, skill_id) DO UPDATE SET status = EXCLUDED.status
+            """),
+            {"project_id": project_id, "skill_id": skill_id, "status": status},
+        )
+
+
+def seed_sample_person_skills(conn, person_sheet, skill_sheet):
+    """Adds about 2,000 sample person_skill rows. Same rows every run."""
+    people = [r for r in person_sheet.iter_rows(min_row=2, values_only=True) if r[0] is not None]
+    skills = [r for r in skill_sheet.iter_rows(min_row=2, values_only=True) if r[0] is not None]
+
+    rnd = random.Random(4485)
+    manager_of = {int(p[0]): (int(p[2]) if p[2] not in (None, 0) else None) for p in people}
+    admin_id = next(int(p[0]) for p in people if p[4] == 1)
+    skill_ids = [int(s[0]) for s in skills]
+    canceled_skills = {int(s[0]) for s in skills if str(s[2]).lower() == "canceled"}
+    base = datetime(2026, 9, 1, 9, 0)
+
+    rows = []
+    for person_id in sorted(manager_of):
+        how_many = rnd.choices([0, 1, 2, 3, 4], weights=[10, 20, 30, 25, 15])[0]
+        for skill_id in rnd.sample(skill_ids, how_many):
+            if skill_id in canceled_skills and rnd.random() < 0.85:
+                continue  # keep only a few
+            status = rnd.choices(["Approved", "Requested", "Canceled"], weights=[72, 18, 10])[0]
+            if skill_id in canceled_skills and status == "Requested":
+                status = "Approved"
+            reviewer = manager_of[person_id] or admin_id
+            direct_assign = status == "Approved" and rnd.random() < 0.3  # added by manager
+            requested_by = reviewer if direct_assign else person_id
+            requested_date = base + timedelta(days=rnd.randint(0, 70), minutes=rnd.randint(0, 600))
+            proficiency = rnd.choices([1, 2, 3], weights=[35, 40, 25])[0]
+            employee_note = (rnd.choice(["Used this on my last project.", "Completed internal training.",
+                                         "Certified this year.", None]) if requested_by == person_id else None)
+            if status == "Requested":
+                reviewed_by = reviewed_date = review_note = None
+            else:
+                reviewed_by = reviewer
+                reviewed_date = requested_date + timedelta(days=rnd.randint(0, 5) if not direct_assign else 0)
+                review_note = (rnd.choice(["Not enough evidence yet.", "Duplicate of another skill.", None])
+                               if status == "Canceled" else None)
+            rows.append({
+                "person_id": person_id, "skill_id": skill_id, "proficiency": proficiency, "status": status,
+                "requested_by": requested_by, "requested_date": requested_date, "employee_note": employee_note,
+                "reviewed_by": reviewed_by, "reviewed_date": reviewed_date, "review_note": review_note,
+            })
+
+    # Pause the canceled-skill rule while adding these rows.
+    conn.execute(text("ALTER TABLE person_skill DISABLE TRIGGER person_skill_canceled_skill_check"))
+    conn.execute(
+        text("""
+            INSERT INTO person_skill (person_id, skill_id, proficiency, status, requested_by, requested_date,
+                                      employee_note, reviewed_by, reviewed_date, review_note)
+            VALUES (:person_id, :skill_id, :proficiency, :status, :requested_by, :requested_date,
+                    :employee_note, :reviewed_by, :reviewed_date, :review_note)
+            ON CONFLICT (person_id, skill_id) DO NOTHING
+        """),
+        rows,
+    )
+    conn.execute(text("ALTER TABLE person_skill ENABLE TRIGGER person_skill_canceled_skill_check"))
+    return len(rows)
+
+
 def main():
     parser = argparse.ArgumentParser(description="Seed the database from the sponsor's spreadsheet.")
     parser.add_argument("xlsx_path", help="Path to the .xlsx file")
     parser.add_argument("--demo", action="store_true", help="Also add a few sample person_skill rows")
+    parser.add_argument("--sample", action="store_true",
+                        help="Also add about 2,000 sample person_skill rows (use instead of --demo)")
     args = parser.parse_args()
 
     if engine is None:
@@ -130,7 +230,11 @@ def main():
         seed_people(conn, workbook["Person DATA"])
         seed_organization_managers(conn, workbook["Organization DATA"])
         seed_skills(conn, workbook["Skill DATA"])
-        if args.demo:
+        seed_projects(conn, workbook["Project DATA"], workbook["Project Skill Required DATA"])
+        if args.sample:
+            count = seed_sample_person_skills(conn, workbook["Person DATA"], workbook["Skill DATA"])
+            print(f"Added up to {count} sample person_skill rows.")
+        elif args.demo:
             seed_demo_person_skills(conn)
 
     print("Seed complete.")
