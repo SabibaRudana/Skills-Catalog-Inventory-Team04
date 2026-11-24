@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Team member</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="header">
+    <span class="header-title">Skills Catalog &amp; Inventory</span>
+    <div class="header-right" id="header-right"></div>
+  </header>
+  <nav class="rm-tabs" id="rm-tabs" aria-label="Resource Manager"></nav>
+
+  <main class="page">
+    <a href="team.html">Back to my team</a>
+    <div id="message-slot" style="margin-top: 16px;"></div>
+    <div id="body-content"></div>
+  </main>
+
+  <script src="api.js"></script>
+  <script src="session.js"></script>
+  <script src="header.js"></script>
+  <script src="rm-tabs.js"></script>
+  <script>
+    // RM-02 profile, RM-03 add, RM-04 remove, RM-05 modify / bring back,
+    // RM-07 approve, RM-08 reject.
+    let session;
+    let personId;
+    let member;
+
+    function retiredTag(skill) {
+      return skill.skillStatus === 'Canceled' ? ' <span class="tag tag-retired">Retired in catalog</span>' : '';
+    }
+
+    function sectionCard(title, count, head, rows, emptyText) {
+      return `
+        <section class="card" style="margin-top: 24px;">
+          <div class="card-title-row">
+            <h2 class="card-title">${title}</h2>
+            <span class="card-count">${count === 1 ? '1 skill' : `${count} skills`}</span>
+          </div>
+          ${count === 0 ? `<p class="empty-state">${emptyText}</p>` : `
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead><tr>${head}</tr></thead>
+              <tbody>${rows}</tbody>
+            </table>
+          </div>`}
+        </section>`;
+    }
+
+    function approvedRow(s) {
+      return `
+        <tr>
+          <td><span class="skill-name">${esc(s.skillName)}</span>${retiredTag(s)}<span class="cell-sub">${esc(s.skillType)}</span></td>
+          <td>${proficiencyMeter(s.proficiency, s.proficiencyName, s.levels.length)}</td>
+          <td>${formatDate(s.reviewedDate)}<span class="cell-sub">${esc(s.reviewerName || '')}</span></td>
+          <td class="col-action"><span class="row-actions">
+            <button type="button" class="link-button" data-action="edit" data-skill-id="${s.skillId}">Edit proficiency</button>
+            <button type="button" class="link-button" data-action="remove" data-skill-id="${s.skillId}">Remove</button>
+          </span></td>
+        </tr>`;
+    }
+
+    function pendingRow(s) {
+      return `
+        <tr>
+          <td><span class="skill-name">${esc(s.skillName)}</span>${retiredTag(s)}<span class="cell-sub">${esc(s.skillType)}</span></td>
+          <td>${proficiencyMeter(s.proficiency, s.proficiencyName, s.levels.length)}</td>
+          <td>${formatDate(s.requestedDate)}<span class="cell-sub">${esc(s.employeeNote || 'No note')}</span></td>
+          <td class="col-action"><span class="row-actions">
+            <button type="button" class="btn btn-primary btn-small" data-action="approve" data-skill-id="${s.skillId}"
+              ${s.skillStatus === 'Canceled' ? 'disabled title="Retired in the catalog, so it cannot be approved"' : ''}>Approve</button>
+            <button type="button" class="btn btn-secondary btn-small" data-action="reject" data-skill-id="${s.skillId}">Reject</button>
+          </span></td>
+        </tr>`;
+    }
+
+    function canceledRow(s) {
+      const retired = s.skillStatus === 'Canceled';
+      return `
+        <tr>
+          <td><span class="skill-name canceled">${esc(s.skillName)}</span>${retiredTag(s)}<span class="cell-sub">${esc(s.skillType)}</span></td>
+          <td>${esc(s.reviewNote || 'No reason given')}</td>
+          <td>${formatDate(s.reviewedDate)}<span class="cell-sub">${esc(s.reviewerName || '')}</span></td>
+          <td class="col-action">
+            <button type="button" class="link-button" data-action="bring-back" data-skill-id="${s.skillId}"
+              ${retired ? 'disabled title="Retired in the catalog, so it cannot be brought back"' : ''}>Bring back</button>
+          </td>
+        </tr>`;
+    }
+
+    async function renderPage() {
+      member = await getMemberSkills(session.personId, personId);
+      const body = document.getElementById('body-content');
+
+      if (member.error) {
+        body.innerHTML = `<h1>Team member</h1><div class="alert" role="alert"><span>${esc(member.message)}</span></div>`;
+        return;
+      }
+
+      const by = (status) => member.skills.filter((s) => s.status === status);
+      const approved = by('Approved');
+      const pending = by('Requested');
+      const canceled = by('Canceled');
+      const assignable = await getAssignableSkills(session.personId, personId);
+
+      body.innerHTML = `
+        <h1>${esc(member.personName)}</h1>
+        <p class="page-subtitle">${esc(member.department || '')}${member.department ? '. ' : ''}Skills you add are approved right away. Removing a skill keeps it in history as Canceled.</p>
+
+        ${sectionCard('Approved', approved.length,
+          '<th scope="col">Skill</th><th scope="col" style="width: 200px;">Proficiency</th><th scope="col" style="width: 170px;">Approved</th><th scope="col" class="col-action" style="width: 200px;"></th>',
+          approved.map(approvedRow).join(''), 'No approved skills yet.')}
+
+        ${sectionCard('Pending requests', pending.length,
+          '<th scope="col">Skill</th><th scope="col" style="width: 200px;">Requested level</th><th scope="col" style="width: 220px;">Requested</th><th scope="col" class="col-action" style="width: 200px;"></th>',
+          pending.map(pendingRow).join(''), 'No pending requests.')}
+
+        ${sectionCard('Canceled', canceled.length,
+          '<th scope="col">Skill</th><th scope="col">Reason</th><th scope="col" style="width: 170px;">Canceled</th><th scope="col" class="col-action" style="width: 120px;"></th>',
+          canceled.map(canceledRow).join(''), 'Nothing canceled.')}
+
+        <section class="card" style="margin-top: 24px;">
+          <div class="card-title-row"><h2 class="card-title">Add a skill</h2></div>
+          ${assignable.length === 0 ? '<p class="empty-state">This person already has every active catalog skill.</p>' : `
+          <div style="display: flex; gap: 24px; flex-wrap: wrap;">
+            <div class="form-group" style="flex: 2; min-width: 240px;">
+              <label for="add-skill-select">Skill</label>
+              <select id="add-skill-select">
+                <option value="">Select a skill</option>
+                ${[...new Set(assignable.map((s) => s.skillType))].map((type) => `
+                  <optgroup label="${esc(type)}">
+                    ${assignable.filter((s) => s.skillType === type).map((s) => `<option value="${s.skillId}">${esc(s.skillName)}</option>`).join('')}
+                  </optgroup>`).join('')}
+              </select>
+              <p class="hint">Only active catalog skills this person does not already have.</p>
+            </div>
+            <div class="form-group" style="flex: 1; min-width: 180px;">
+              <label for="add-level-select">Proficiency</label>
+              <select id="add-level-select" disabled><option>Select a skill first</option></select>
+            </div>
+          </div>
+          <button type="button" class="btn btn-primary" id="add-skill-btn" disabled>Add skill</button>`}
+        </section>`;
+
+      wireActions(assignable);
+    }
+
+    function findSkill(skillId) {
+      return member.skills.find((s) => String(s.skillId) === String(skillId));
+    }
+
+    async function apply(result, successText) {
+      if (result.error) {
+        showMessage('message-slot', 'error', result.message);
+        return;
+      }
+      await renderPage();
+      showMessage('message-slot', 'success', successText);
+    }
+
+    function wireActions(assignable) {
+      const on = (action, handler) =>
+        document.querySelectorAll(`[data-action="${action}"]`).forEach((button) =>
+          button.addEventListener('click', () => handler(findSkill(button.dataset.skillId))));
+
+      on('edit', async (skill) => {
+        const choice = await rmDialog({
+          title: `Edit proficiency: ${skill.skillName}`,
+          confirmLabel: 'Save', levels: skill.levels, level: skill.proficiency,
+        });
+        if (!choice.confirmed || choice.level === skill.proficiency) return;
+        const result = await changeTeamSkillProficiency(session.personId, personId, skill.skillId, choice.level);
+        apply(result, `${skill.skillName} is now ${result.proficiencyName}.`);
+      });
+
+      on('remove', async (skill) => {
+        const choice = await rmDialog({
+          title: `Remove ${skill.skillName}?`,
+          message: 'It will be set to Canceled, drop out of team and catalog counts, and stay in history.',
+          confirmLabel: 'Remove skill', danger: true, noteLabel: 'Reason',
+        });
+        if (!choice.confirmed) return;
+        const result = await changeTeamSkillStatus(session.personId, personId, skill.skillId, 'Canceled', choice.note);
+        apply(result, `${skill.skillName} was removed.`);
+      });
+
+      on('bring-back', async (skill) => {
+        const choice = await rmDialog({
+          title: `Bring back ${skill.skillName}?`,
+          message: 'It will be Approved again at its last proficiency level. You can edit the level afterwards.',
+          confirmLabel: 'Bring back',
+        });
+        if (!choice.confirmed) return;
+        const result = await changeTeamSkillStatus(session.personId, personId, skill.skillId, 'Approved');
+        apply(result, `${skill.skillName} is approved again.`);
+      });
+
+      on('approve', async (skill) => {
+        const choice = await rmDialog({
+          title: `Approve ${skill.skillName}?`,
+          message: `${esc(member.personName)} asked for <strong>${esc(skill.proficiencyName || '')}</strong>. It will show on their profile and in all counts.`,
+          confirmLabel: 'Approve',
+        });
+        if (!choice.confirmed) return;
+        const result = await changeTeamSkillStatus(session.personId, personId, skill.skillId, 'Approved');
+        if (!result.error) updateRMPendingTabCount(-1);
+        apply(result, `${skill.skillName} was approved.`);
+      });
+
+      on('reject', async (skill) => {
+        const choice = await rmDialog({
+          title: `Reject ${skill.skillName}?`,
+          message: `${esc(member.personName)} will see the decision and your note.`,
+          confirmLabel: 'Reject request', danger: true, noteLabel: 'Note to the employee',
+        });
+        if (!choice.confirmed) return;
+        const result = await changeTeamSkillStatus(session.personId, personId, skill.skillId, 'Canceled', choice.note);
+        if (!result.error) updateRMPendingTabCount(-1);
+        apply(result, `${skill.skillName} request was rejected.`);
+      });
+
+      const skillSelect = document.getElementById('add-skill-select');
+      if (!skillSelect) return;
+      const levelSelect = document.getElementById('add-level-select');
+      const addButton = document.getElementById('add-skill-btn');
+
+      skillSelect.addEventListener('change', () => {
+        const skill = assignable.find((s) => String(s.skillId) === skillSelect.value);
+        levelSelect.disabled = !skill;
+        addButton.disabled = !skill;
+        levelSelect.innerHTML = skill
+          ? skill.levels.map((l) => `<option value="${l.rank}">${esc(l.name)}</option>`).join('')
+          : '<option>Select a skill first</option>';
+      });
+
+      addButton.addEventListener('click', async () => {
+        const name = skillSelect.options[skillSelect.selectedIndex].text;
+        addButton.disabled = true;
+        const result = await addTeamSkill(session.personId, personId, skillSelect.value, levelSelect.value);
+        if (result.error) addButton.disabled = false;
+        apply(result, `${name} was added and approved.`);
+      });
+    }
+
+    async function init() {
+      session = requireManager();
+      if (!session) return;
+      renderHeader('resource-manager');
+      personId = new URLSearchParams(window.location.search).get('personId');
+      await renderRMTabs('team', session.personId);
+      await renderPage();
+    }
+
+    init();
+  </script>
+</body>
+</html>

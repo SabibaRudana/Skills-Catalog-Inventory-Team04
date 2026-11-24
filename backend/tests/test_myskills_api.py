@@ -34,7 +34,7 @@ def test_get_people_returns_200(client):
     response = test_client.get("/api/people")
 
     assert response.status_code == 200
-    assert response.json() == [{"personId": 1, "personName": "Alex Morgan", "isAdmin": False}]
+    assert response.json() == [{"personId": 1, "personName": "Alex Morgan", "isAdmin": False, "isManager": False}]
 
 
 def test_get_people_includes_is_admin_and_sorts_by_name(client):

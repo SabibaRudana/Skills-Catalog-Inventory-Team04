@@ -153,3 +153,76 @@ function getExportUrl(dataset, status) {
   const query = status && status !== 'All' ? `?status=${encodeURIComponent(status)}` : '';
   return `${API_BASE}/exports/${path}${query}`;
 }
+
+// --- Resource Manager: team, profiles, requests, find by skill ---
+
+// Sends a request to the Resource Manager API. Returns the response body,
+// or { error, message } when the server says no (any 4xx).
+async function rmFetch(path, options = {}) {
+  const response = await fetch(`${API_BASE}/managers/${path}`, {
+    ...options,
+    headers: options.body ? { 'Content-Type': 'application/json' } : undefined,
+  });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    return { error: body.error || 'ERROR', message: body.message || 'Something went wrong. Try again.' };
+  }
+  return body;
+}
+
+// RM-01: direct reports with approved and pending counts.
+function getTeam(managerId) {
+  return rmFetch(`${managerId}/team`);
+}
+
+// RM-02: one team member and their skills, or { error: 'NOT_DIRECT_REPORT' }.
+function getMemberSkills(managerId, personId) {
+  return rmFetch(`${managerId}/team/${personId}/skills`);
+}
+
+// RM-03: Approved catalog skills the person does not have yet, with levels.
+function getAssignableSkills(managerId, personId) {
+  return rmFetch(`${managerId}/team/${personId}/assignable-skills`);
+}
+
+// RM-03: adds a skill, Approved right away.
+function addTeamSkill(managerId, personId, skillId, proficiency) {
+  return rmFetch(`${managerId}/team/${personId}/skills`, {
+    method: 'POST',
+    body: JSON.stringify({ skillId: Number(skillId), proficiency: Number(proficiency) }),
+  });
+}
+
+// RM-04, RM-05, RM-07, RM-08: status is 'Approved' or 'Canceled'; note is optional.
+function changeTeamSkillStatus(managerId, personId, skillId, status, note) {
+  return rmFetch(`${managerId}/team/${personId}/skills/${skillId}`, {
+    method: 'PUT',
+    body: JSON.stringify({ status, note: note || null }),
+  });
+}
+
+// RM-05: changes the proficiency of an Approved skill.
+function changeTeamSkillProficiency(managerId, personId, skillId, proficiency) {
+  return rmFetch(`${managerId}/team/${personId}/skills/${skillId}/proficiency`, {
+    method: 'PUT',
+    body: JSON.stringify({ proficiency: Number(proficiency) }),
+  });
+}
+
+// RM-06: every Requested skill across the team, oldest first.
+function getPendingRequests(managerId) {
+  return rmFetch(`${managerId}/pending-requests`);
+}
+
+// RM-09: approves or rejects several requests. requests is [{ personId, skillId }].
+function decideRequests(managerId, requests, status, note) {
+  return rmFetch(`${managerId}/pending-requests/decisions`, {
+    method: 'POST',
+    body: JSON.stringify({ requests, status, note: note || null }),
+  });
+}
+
+// RM-10: team members with the skill Approved, highest proficiency first.
+function findTeamBySkill(managerId, skillId) {
+  return rmFetch(`${managerId}/find-by-skill?skillId=${encodeURIComponent(skillId)}`);
+}

@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pending requests</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="header">
+    <span class="header-title">Skills Catalog &amp; Inventory</span>
+    <div class="header-right" id="header-right"></div>
+  </header>
+  <nav class="rm-tabs" id="rm-tabs" aria-label="Resource Manager"></nav>
+
+  <main class="page">
+    <h1>Pending requests</h1>
+    <p class="page-subtitle">Skills your team asked for. Approving adds the skill to their profile. Rejecting cancels the request.</p>
+    <div id="message-slot"></div>
+
+    <div class="filter-row">
+      <div class="form-group filter-search">
+        <label for="search-input">Search</label>
+        <input type="text" id="search-input" placeholder="Person or skill">
+      </div>
+      <div class="form-group filter-type">
+        <label for="type-select">Type</label>
+        <select id="type-select"><option value="">All types</option></select>
+      </div>
+      <div class="form-group filter-type">
+        <label for="sort-select">Sort by</label>
+        <select id="sort-select">
+          <option value="oldest">Oldest first</option>
+          <option value="newest">Newest first</option>
+          <option value="person">Person name</option>
+        </select>
+      </div>
+    </div>
+
+    <div id="pending-card"></div>
+  </main>
+
+  <script src="api.js"></script>
+  <script src="session.js"></script>
+  <script src="header.js"></script>
+  <script src="rm-tabs.js"></script>
+  <script>
+    // RM-06 queue, RM-07 approve, RM-08 reject, RM-09 bulk approve/reject.
+    let session;
+    let requests = [];
+    const selected = new Set();
+    const keyOf = (r) => `${r.personId}:${r.skillId}`;
+
+    function visibleRequests() {
+      const search = document.getElementById('search-input').value.trim().toLowerCase();
+      const type = document.getElementById('type-select').value;
+      const sort = document.getElementById('sort-select').value;
+      const list = requests.filter((r) =>
+        (!type || r.skillType === type) &&
+        (!search || r.personName.toLowerCase().includes(search) || r.skillName.toLowerCase().includes(search)));
+      const byDate = (a, b) => (a.requestedDate || '').localeCompare(b.requestedDate || '');
+      if (sort === 'oldest') list.sort(byDate);
+      if (sort === 'newest') list.sort((a, b) => byDate(b, a));
+      if (sort === 'person') list.sort((a, b) => a.personName.localeCompare(b.personName) || a.skillName.localeCompare(b.skillName));
+      return list;
+    }
+
+    function renderTable() {
+      const cardEl = document.getElementById('pending-card');
+      if (requests.length === 0) {
+        cardEl.innerHTML = '<div class="card"><p class="empty-state">No pending requests. Your team is up to date.</p></div>';
+        return;
+      }
+      const list = visibleRequests();
+      const rows = list.map((r) => {
+        const retired = r.skillStatus === 'Canceled';
+        return `
+          <tr>
+            <td><input type="checkbox" data-key="${keyOf(r)}" ${selected.has(keyOf(r)) ? 'checked' : ''}
+                 aria-label="Select ${esc(r.skillName)} for ${esc(r.personName)}"></td>
+            <td><a class="skill-name" href="team-member.html?personId=${r.personId}">${esc(r.personName)}</a></td>
+            <td><span class="skill-name">${esc(r.skillName)}</span>${retired ? ' <span class="tag tag-retired">Retired in catalog</span>' : ''}<span class="cell-sub">${esc(r.skillType)}</span></td>
+            <td>${proficiencyMeter(r.proficiency, r.proficiencyName, r.levels.length)}</td>
+            <td>${formatDate(r.requestedDate)}<span class="cell-sub">${esc(r.employeeNote || 'No note')}</span></td>
+            <td class="col-action"><span class="row-actions">
+              <button type="button" class="btn btn-primary btn-small" data-action="approve" data-key="${keyOf(r)}"
+                ${retired ? 'disabled title="Retired in the catalog, so it cannot be approved"' : ''}>Approve</button>
+              <button type="button" class="btn btn-secondary btn-small" data-action="reject" data-key="${keyOf(r)}">Reject</button>
+            </span></td>
+          </tr>`;
+      }).join('');
+
+      cardEl.innerHTML = `
+        <div class="card">
+          <div class="card-title-row">
+            <h2 class="card-title">Waiting for you</h2>
+            <span class="card-count">${requests.length} waiting${list.length !== requests.length ? `, ${list.length} shown` : ''}</span>
+          </div>
+          <div class="bulk-bar">
+            <span id="selected-count">${selected.size} selected</span>
+            <button type="button" class="btn btn-primary btn-small" id="bulk-approve" ${selected.size ? '' : 'disabled'}>Approve selected</button>
+            <button type="button" class="btn btn-secondary btn-small" id="bulk-reject" ${selected.size ? '' : 'disabled'}>Reject selected</button>
+          </div>
+          ${list.length === 0 ? '<p class="empty-state">No requests match your filters.</p>' : `
+          <div class="table-scroll">
+            <table class="data-table">
+              <colgroup><col style="width: 44px;"><col style="width: 170px;"><col><col style="width: 190px;"><col style="width: 210px;"><col style="width: 200px;"></colgroup>
+              <thead><tr>
+                <th scope="col"><input type="checkbox" id="select-all" aria-label="Select all shown"></th>
+                <th scope="col">Person</th><th scope="col">Skill</th><th scope="col">Requested level</th>
+                <th scope="col">Requested</th><th scope="col" class="col-action"></th>
+              </tr></thead>
+              <tbody>${rows}</tbody>
+            </table>
+          </div>`}
+        </div>`;
+      wire(list);
+    }
+
+    function wire(list) {
+      const byKey = (key) => requests.find((r) => keyOf(r) === key);
+
+      document.querySelectorAll('tbody input[type="checkbox"]').forEach((box) =>
+        box.addEventListener('change', () => {
+          box.checked ? selected.add(box.dataset.key) : selected.delete(box.dataset.key);
+          renderTable();
+        }));
+      const all = document.getElementById('select-all');
+      if (all) {
+        all.checked = list.length > 0 && list.every((r) => selected.has(keyOf(r)));
+        all.addEventListener('change', () => {
+          list.forEach((r) => (all.checked ? selected.add(keyOf(r)) : selected.delete(keyOf(r))));
+          renderTable();
+        });
+      }
+
+      document.querySelectorAll('[data-action="approve"]').forEach((button) =>
+        button.addEventListener('click', async () => {
+          const r = byKey(button.dataset.key);
+          const choice = await rmDialog({
+            title: `Approve ${r.skillName} for ${r.personName}?`,
+            message: `Requested level: <strong>${esc(r.proficiencyName || '')}</strong>. It will show on their profile and in all counts.`,
+            confirmLabel: 'Approve',
+          });
+          if (choice.confirmed) decide([r], 'Approved', '');
+        }));
+
+      document.querySelectorAll('[data-action="reject"]').forEach((button) =>
+        button.addEventListener('click', async () => {
+          const r = byKey(button.dataset.key);
+          const choice = await rmDialog({
+            title: `Reject ${r.skillName} for ${r.personName}?`,
+            message: 'They will see the decision and your note.',
+            confirmLabel: 'Reject request', danger: true, noteLabel: 'Note to the employee',
+          });
+          if (choice.confirmed) decide([r], 'Canceled', choice.note);
+        }));
+
+      const bulk = (status) => async () => {
+        const chosen = requests.filter((r) => selected.has(keyOf(r)));
+        const approving = status === 'Approved';
+        const choice = await rmDialog({
+          title: `${approving ? 'Approve' : 'Reject'} ${chosen.length} request${chosen.length === 1 ? '' : 's'}?`,
+          message: chosen.map((r) => `${esc(r.personName)}: ${esc(r.skillName)}`).join('<br>'),
+          confirmLabel: approving ? 'Approve all' : 'Reject all',
+          danger: !approving, noteLabel: approving ? null : 'Note to the employees',
+        });
+        if (choice.confirmed) decide(chosen, status, choice.note);
+      };
+      const approveAll = document.getElementById('bulk-approve');
+      if (approveAll) approveAll.addEventListener('click', bulk('Approved'));
+      const rejectAll = document.getElementById('bulk-reject');
+      if (rejectAll) rejectAll.addEventListener('click', bulk('Canceled'));
+    }
+
+    // One request goes through the single-request route; several go through
+    // the bulk route. Either way, finished ones leave the queue.
+    async function decide(chosen, status, note) {
+      const verb = status === 'Approved' ? 'approved' : 'rejected';
+      let doneKeys = [];
+      let failures = [];
+
+      if (chosen.length === 1) {
+        const r = chosen[0];
+        const result = await changeTeamSkillStatus(session.personId, r.personId, r.skillId, status, note);
+        if (result.error) failures.push(result.message);
+        else doneKeys.push(keyOf(r));
+      } else {
+        const result = await decideRequests(session.personId,
+          chosen.map((r) => ({ personId: r.personId, skillId: r.skillId })), status, note);
+        if (result.error) failures.push(result.message);
+        else {
+          doneKeys = result.done.map(keyOf);
+          failures = result.failed.map((f) => {
+            const r = requests.find((x) => keyOf(x) === keyOf(f));
+            return `${r ? `${r.personName}: ${r.skillName}` : 'One request'} could not be ${verb}.`;
+          });
+        }
+      }
+
+      requests = requests.filter((r) => !doneKeys.includes(keyOf(r)));
+      doneKeys.forEach((key) => selected.delete(key));
+      updateRMPendingTabCount(-doneKeys.length);
+      renderTable();
+
+      if (failures.length) showMessage('message-slot', 'error', failures.join(' '));
+      else showMessage('message-slot', 'success',
+        doneKeys.length === 1 ? `${chosen[0].skillName} for ${chosen[0].personName} was ${verb}.` : `${doneKeys.length} requests were ${verb}.`);
+    }
+
+    async function init() {
+      session = requireManager();
+      if (!session) return;
+      renderHeader('resource-manager');
+      await renderRMTabs('pending', session.personId);
+
+      const result = await getPendingRequests(session.personId);
+      if (result.error) {
+        showMessage('message-slot', 'error', result.message);
+        return;
+      }
+      requests = result;
+      const types = [...new Set(requests.map((r) => r.skillType))].sort();
+      document.getElementById('type-select').innerHTML +=
+        types.map((t) => `<option value="${esc(t)}">${esc(t)}</option>`).join('');
+      ['search-input', 'type-select', 'sort-select'].forEach((id) =>
+        document.getElementById(id).addEventListener(id === 'search-input' ? 'input' : 'change', renderTable));
+      renderTable();
+    }
+
+    init();
+  </script>
+</body>
+</html>
