@@ -4,7 +4,7 @@
 # Shares the catalog feature's Base (same metadata), so this maps the
 # existing "person" table without touching any catalog file.
 
-from sqlalchemy import Column, Integer, String
+from sqlalchemy import Column, Integer, SmallInteger, String
 
 from app.catalog.models import Base
 
@@ -14,3 +14,4 @@ class Person(Base):
 
     person_id = Column(Integer, primary_key=True)
     person_name = Column(String(200), nullable=False)
+    is_admin = Column(SmallInteger, nullable=False, default=0)

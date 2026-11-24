@@ -9,6 +9,7 @@ from pydantic import BaseModel
 class PersonResponse(BaseModel):
     personId: int
     personName: str
+    isAdmin: bool
 
 
 class MySkillResponse(BaseModel):

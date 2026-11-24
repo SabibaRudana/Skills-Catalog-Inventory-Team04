@@ -9,9 +9,10 @@
 <body>
   <header class="header">
     <span class="header-title">Skills Catalog &amp; Inventory</span>
-    <div class="header-viewing-as">
-      <label for="person-select">Viewing as</label>
-      <select class="header-select" id="person-select"></select>
+    <div class="header-right">
+      <a class="header-link" id="wp-link" href="index.html" hidden>Workforce Planner</a>
+      <span>Signed in as <strong id="header-person-name"></strong></span>
+      <button type="button" class="header-signout-btn" id="signout-btn">Sign out</button>
     </div>
   </header>
 
@@ -28,39 +29,21 @@
   </main>
 
   <script src="api.js"></script>
+  <script src="session.js"></script>
   <script>
-    async function renderPersonSelect() {
-      const people = await getPeople();
-      const select = document.getElementById('person-select');
+    let session;
 
-      select.innerHTML = people
-        .map((person) => `<option value="${person.personId}">${person.personName}</option>`)
-        .join('');
-
-      let personId = localStorage.getItem('personId');
-      const hasStoredPerson = people.some((p) => String(p.personId) === personId);
-      if (!hasStoredPerson) {
-        personId = people.length > 0 ? String(people[0].personId) : '';
-        localStorage.setItem('personId', personId);
+    function renderHeader() {
+      document.getElementById('header-person-name').textContent = session.personName;
+      document.getElementById('signout-btn').addEventListener('click', signOut);
+      if (session.isAdmin) {
+        document.getElementById('wp-link').hidden = false;
       }
-      select.value = personId;
-
-      select.addEventListener('change', () => {
-        localStorage.setItem('personId', select.value);
-        renderMySkills();
-      });
-
-      return people.find((p) => String(p.personId) === personId);
     }
 
     async function renderMySkills() {
-      const personId = localStorage.getItem('personId');
-      const select = document.getElementById('person-select');
-      const personName = select.options[select.selectedIndex]
-        ? select.options[select.selectedIndex].text
-        : '';
-
-      const skills = await getMySkills(personId);
+      const personName = session.personName;
+      const skills = await getMySkills(session.personId);
       const cardEl = document.getElementById('my-skills-card');
 
       if (skills.length === 0) {
@@ -125,14 +108,17 @@
       cardEl.querySelectorAll('.cancel-link').forEach((button) => {
         button.addEventListener('click', async () => {
           const skillId = button.getAttribute('data-skill-id');
-          await cancelRequest(personId, skillId);
+          await cancelRequest(session.personId, skillId);
           renderMySkills();
         });
       });
     }
 
     async function init() {
-      await renderPersonSelect();
+      session = requireSignIn();
+      if (!session) return;
+
+      renderHeader();
       await renderMySkills();
     }
 

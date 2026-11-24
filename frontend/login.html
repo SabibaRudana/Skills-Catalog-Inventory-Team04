@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sign in</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="header">
+    <span class="header-title">Skills Catalog &amp; Inventory</span>
+  </header>
+
+  <main class="page page-login">
+    <h1>Sign in</h1>
+    <p class="page-subtitle">Choose your name to continue to your skills.</p>
+
+    <div id="login-content"></div>
+  </main>
+
+  <script src="api.js"></script>
+  <script src="session.js"></script>
+  <script>
+    let people = [];
+
+    function renderForm() {
+      document.getElementById('login-content').innerHTML = `
+        <div class="card">
+          <form id="login-form">
+            <div class="form-group">
+              <label for="search-input">Find your name</label>
+              <input type="text" id="search-input" placeholder="Type part of your name">
+            </div>
+
+            <div class="form-group">
+              <label for="person-select">Your name</label>
+              <select id="person-select"></select>
+              <p class="hint">People come from the company directory.</p>
+            </div>
+
+            <div class="notice-box">
+              This is a temporary sign in for the project. A password or company sign in will replace it.
+            </div>
+
+            <hr class="divider">
+
+            <button type="submit" class="btn btn-primary">Sign in</button>
+          </form>
+        </div>
+      `;
+
+      const searchInput = document.getElementById('search-input');
+      const select = document.getElementById('person-select');
+      const form = document.getElementById('login-form');
+
+      function renderOptions() {
+        const search = searchInput.value.trim().toLowerCase();
+        const matches = search
+          ? people.filter((p) => p.personName.toLowerCase().includes(search))
+          : people;
+
+        if (matches.length === 0) {
+          select.innerHTML = '<option value="">No one found</option>';
+          select.disabled = true;
+          submitButton.disabled = true;
+          return;
+        }
+
+        select.disabled = false;
+        submitButton.disabled = false;
+        select.innerHTML = matches
+          .map((p) => `<option value="${p.personId}">${p.personName}${p.isAdmin ? ' (admin)' : ''}</option>`)
+          .join('');
+      }
+
+      const submitButton = form.querySelector('button[type="submit"]');
+
+      searchInput.addEventListener('input', renderOptions);
+      renderOptions();
+
+      form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        const person = people.find((p) => String(p.personId) === select.value);
+        if (person) {
+          signIn(person);
+        }
+      });
+    }
+
+    function renderLoadError() {
+      document.getElementById('login-content').innerHTML =
+        '<p class="empty-state">Could not load people. Try again.</p>';
+    }
+
+    async function init() {
+      try {
+        people = await getPeople();
+        renderForm();
+      } catch (err) {
+        renderLoadError();
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>
