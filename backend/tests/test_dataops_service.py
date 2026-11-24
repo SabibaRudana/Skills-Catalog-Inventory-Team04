@@ -222,3 +222,118 @@ def test_import_skills_blank_row_is_skipped(service):
     result = service.import_skills("skills.csv", file_bytes)
 
     assert result == {"added": 1, "skipped": 0, "rejected": []}
+
+
+def test_import_resource_skills_valid_row_is_added_as_approved(service, dao):
+    dao.add_person(1, "Kamryn Villa")
+    java = dao.add_skill("Java", SkillType.TECHNOLOGY.value)
+    file_bytes = csv_bytes(["Person name", "Skill name"], ["Kamryn Villa", "Java"])
+
+    result = service.import_resource_skills("resource-skills.csv", file_bytes)
+
+    assert result == {"added": 1, "skipped": 0, "rejected": []}
+    assert dao.find_person_skill(1, java.skill_id).status == "Approved"
+
+
+def test_import_resource_skills_empty_person_name_is_rejected(service, dao):
+    dao.add_skill("Java", SkillType.TECHNOLOGY.value)
+    file_bytes = csv_bytes(["Person name", "Skill name"], ["", "Java"])
+
+    result = service.import_resource_skills("resource-skills.csv", file_bytes)
+
+    assert result["rejected"] == [{"row": 2, "value": ", Java", "reason": "Person name is missing."}]
+
+
+def test_import_resource_skills_empty_skill_name_is_rejected(service, dao):
+    dao.add_person(1, "Kamryn Villa")
+    file_bytes = csv_bytes(["Person name", "Skill name"], ["Kamryn Villa", ""])
+
+    result = service.import_resource_skills("resource-skills.csv", file_bytes)
+
+    assert result["rejected"] == [{"row": 2, "value": "Kamryn Villa, ", "reason": "Skill name is missing."}]
+
+
+def test_import_resource_skills_unknown_person_is_rejected(service, dao):
+    dao.add_skill("Java", SkillType.TECHNOLOGY.value)
+    file_bytes = csv_bytes(["Person name", "Skill name"], ["Nobody Here", "Java"])
+
+    result = service.import_resource_skills("resource-skills.csv", file_bytes)
+
+    assert result["rejected"] == [{"row": 2, "value": "Nobody Here, Java", "reason": "Person not found."}]
+
+
+def test_import_resource_skills_ambiguous_person_name_is_rejected(service, dao):
+    dao.add_person(1, "Jordan Lee")
+    dao.add_person(2, "Jordan Lee")
+    dao.add_skill("Java", SkillType.TECHNOLOGY.value)
+    file_bytes = csv_bytes(["Person name", "Skill name"], ["Jordan Lee", "Java"])
+
+    result = service.import_resource_skills("resource-skills.csv", file_bytes)
+
+    assert result["rejected"] == [
+        {"row": 2, "value": "Jordan Lee, Java", "reason": "More than one person has this name."}
+    ]
+
+
+def test_import_resource_skills_unknown_skill_is_rejected(service, dao):
+    dao.add_person(1, "Kamryn Villa")
+    file_bytes = csv_bytes(["Person name", "Skill name"], ["Kamryn Villa", "Nonexistent Skill"])
+
+    result = service.import_resource_skills("resource-skills.csv", file_bytes)
+
+    assert result["rejected"] == [
+        {"row": 2, "value": "Kamryn Villa, Nonexistent Skill", "reason": "Skill not found or canceled."}
+    ]
+
+
+def test_import_resource_skills_canceled_skill_is_rejected(service, dao):
+    dao.add_person(1, "Kamryn Villa")
+    dao.add_skill("ECCP", SkillType.TECHNOLOGY.value, status=SkillStatus.CANCELED.value)
+    file_bytes = csv_bytes(["Person name", "Skill name"], ["Kamryn Villa", "ECCP"])
+
+    result = service.import_resource_skills("resource-skills.csv", file_bytes)
+
+    assert result["rejected"] == [
+        {"row": 2, "value": "Kamryn Villa, ECCP", "reason": "Skill not found or canceled."}
+    ]
+
+
+def test_import_resource_skills_duplicate_pair_in_file_is_rejected(service, dao):
+    dao.add_person(1, "Kamryn Villa")
+    dao.add_skill("Java", SkillType.TECHNOLOGY.value)
+    file_bytes = csv_bytes(
+        ["Person name", "Skill name"],
+        ["Kamryn Villa", "Java"],
+        ["Kamryn Villa", "Java"],
+    )
+
+    result = service.import_resource_skills("resource-skills.csv", file_bytes)
+
+    assert result["added"] == 1
+    assert result["rejected"] == [
+        {"row": 3, "value": "Kamryn Villa, Java", "reason": "Appears twice in this file. Only the first one is imported."}
+    ]
+
+
+def test_import_resource_skills_already_approved_is_skipped(service, dao):
+    dao.add_person(1, "Kamryn Villa")
+    java = dao.add_skill("Java", SkillType.TECHNOLOGY.value)
+    add_person_skill(dao, 1, java.skill_id, PersonSkillStatus.APPROVED.value)
+    file_bytes = csv_bytes(["Person name", "Skill name"], ["Kamryn Villa", "Java"])
+
+    result = service.import_resource_skills("resource-skills.csv", file_bytes)
+
+    assert result == {"added": 0, "skipped": 1, "rejected": []}
+
+
+@pytest.mark.parametrize("starting_status", [PersonSkillStatus.REQUESTED.value, PersonSkillStatus.CANCELED.value])
+def test_import_resource_skills_requested_or_canceled_row_set_to_approved(service, dao, starting_status):
+    dao.add_person(1, "Kamryn Villa")
+    java = dao.add_skill("Java", SkillType.TECHNOLOGY.value)
+    add_person_skill(dao, 1, java.skill_id, starting_status)
+    file_bytes = csv_bytes(["Person name", "Skill name"], ["Kamryn Villa", "Java"])
+
+    result = service.import_resource_skills("resource-skills.csv", file_bytes)
+
+    assert result == {"added": 1, "skipped": 0, "rejected": []}
+    assert dao.find_person_skill(1, java.skill_id).status == "Approved"

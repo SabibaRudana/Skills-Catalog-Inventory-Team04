@@ -8,7 +8,7 @@ from pathlib import Path
 
 import openpyxl
 
-from app.catalog.models import Skill, SkillStatus, SkillType
+from app.catalog.models import PersonSkill, PersonSkillStatus, Skill, SkillStatus, SkillType
 from app.dataops.dao import DataOpsDAO
 
 # "All" means no filter; the other three match person_skill or skill status.
@@ -17,6 +17,7 @@ EXPORT_STATUSES = {"All", "Requested", "Approved", "Canceled"}
 VALID_SKILL_TYPES = {t.value for t in SkillType}
 
 SKILLS_IMPORT_COLUMNS = ["Skill name", "Skill type"]
+RESOURCE_SKILLS_IMPORT_COLUMNS = ["Person name", "Skill name"]
 
 
 class InvalidExportStatusError(Exception):
@@ -154,6 +155,74 @@ class DataOpsService:
 
             self._dao.save_skill(Skill(skill_name=name, skill_type=skill_type, status=SkillStatus.APPROVED.value))
             added += 1
+
+        return {"added": added, "skipped": skipped, "rejected": rejected}
+
+    def import_resource_skills(self, file_name: str, file_bytes: bytes) -> dict:
+        """Gives each person in the file their skill, Approved right away
+        (this skips the Requested step on purpose, since it is a bulk
+        import by an admin). Raises UnsupportedFileError or
+        MissingColumnError for a problem with the whole file."""
+        headings, rows = self._read_rows(file_name, file_bytes)
+        self._check_columns(headings, RESOURCE_SKILLS_IMPORT_COLUMNS)
+
+        added = 0
+        skipped = 0
+        rejected = []
+        seen_pairs = set()
+
+        for row_number, row in rows:
+            person_name = row.get("person name", "")
+            skill_name = row.get("skill name", "")
+            value = f"{person_name}, {skill_name}"
+
+            if not person_name:
+                rejected.append({"row": row_number, "value": value, "reason": "Person name is missing."})
+                continue
+
+            if not skill_name:
+                rejected.append({"row": row_number, "value": value, "reason": "Skill name is missing."})
+                continue
+
+            matches = self._dao.find_people_by_name(person_name)
+            if len(matches) == 0:
+                rejected.append({"row": row_number, "value": value, "reason": "Person not found."})
+                continue
+            if len(matches) > 1:
+                rejected.append({"row": row_number, "value": value, "reason": "More than one person has this name."})
+                continue
+            person = matches[0]
+
+            skill = self._dao.find_skill_by_name(skill_name)
+            if skill is None or skill.status == SkillStatus.CANCELED.value:
+                rejected.append({"row": row_number, "value": value, "reason": "Skill not found or canceled."})
+                continue
+
+            pair = (person.person_id, skill.skill_id)
+            if pair in seen_pairs:
+                rejected.append({
+                    "row": row_number,
+                    "value": value,
+                    "reason": "Appears twice in this file. Only the first one is imported.",
+                })
+                continue
+            seen_pairs.add(pair)
+
+            existing = self._dao.find_person_skill(person.person_id, skill.skill_id)
+            if existing is None:
+                self._dao.save_person_skill(
+                    PersonSkill(
+                        person_id=person.person_id, skill_id=skill.skill_id,
+                        status=PersonSkillStatus.APPROVED.value,
+                    )
+                )
+                added += 1
+            elif existing.status == PersonSkillStatus.APPROVED.value:
+                skipped += 1
+            else:
+                existing.status = PersonSkillStatus.APPROVED.value
+                self._dao.update_person_skill(existing)
+                added += 1
 
         return {"added": added, "skipped": skipped, "rejected": rejected}
 
