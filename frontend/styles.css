@@ -364,6 +364,49 @@ input[aria-invalid="true"] {
   color: #3F3F3F;
 }
 
+.success-note {
+  background: #CDEBD8;
+  padding: 12px 16px;
+  font-size: 14px;
+  margin-top: 12px;
+}
+
+/* Business Operations: Import and export page */
+
+.tag-skipped {
+  background: #E5E0D2;
+  color: #3F3F3F;
+}
+
+#import-btn:disabled {
+  background: #E5E0D2;
+  color: #3F3F3F;
+  opacity: 1;
+}
+
+.rejected-row {
+  display: grid;
+  grid-template-columns: 70px 220px minmax(0, 1fr);
+  align-items: start;
+  justify-items: start;
+  gap: 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid #B3B3B3;
+}
+
+.rejected-row.header-row {
+  font-size: 15px;
+  color: #3F3F3F;
+}
+
+.rejected-row:last-child {
+  border-bottom: none;
+}
+
+.rejected-reason {
+  color: #71161B;
+}
+
 /* General User pages: My skills and Browse skills */
 
 .filter-row {

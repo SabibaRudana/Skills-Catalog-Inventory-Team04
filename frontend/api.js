@@ -124,3 +124,32 @@ async function cancelRequest(personId, skillId) {
   }
   return response.json();
 }
+
+// --- Business Operations: import and export ---
+
+// Uploads a skills file. Returns { added, skipped, rejected }, or
+// { error: 'UNSUPPORTED_FILE' | 'MISSING_COLUMN', message } on a 422.
+async function importSkillsFile(file) {
+  const formData = new FormData();
+  formData.append('file', file);
+  const response = await fetch(`${API_BASE}/imports/skills`, { method: 'POST', body: formData });
+  const body = await response.json();
+  return response.status === 422 ? { error: body.error, message: body.message } : body;
+}
+
+// Uploads a resource skills file. Same return shape as importSkillsFile.
+async function importResourceSkillsFile(file) {
+  const formData = new FormData();
+  formData.append('file', file);
+  const response = await fetch(`${API_BASE}/imports/resource-skills`, { method: 'POST', body: formData });
+  const body = await response.json();
+  return response.status === 422 ? { error: body.error, message: body.message } : body;
+}
+
+// The download URL for an export. dataset is 'catalog' or 'inventory'.
+// status is optional; omit it (or pass 'All') for no filter.
+function getExportUrl(dataset, status) {
+  const path = dataset === 'catalog' ? 'skills-catalog' : 'skills-inventory';
+  const query = status && status !== 'All' ? `?status=${encodeURIComponent(status)}` : '';
+  return `${API_BASE}/exports/${path}${query}`;
+}
