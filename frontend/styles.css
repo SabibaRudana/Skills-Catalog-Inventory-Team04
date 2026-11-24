@@ -407,7 +407,11 @@ input[aria-invalid="true"] {
   color: #3F3F3F;
 }
 
-.gu-row > :last-child {
+/* Target the 4th column position explicitly, not :last-child: when a row
+   has no action (e.g. an Approved row with no Cancel/Request button),
+   there is no 4th element at all, and :last-child would otherwise wrongly
+   right-align the 3rd column (Status) instead. */
+.gu-row > :nth-child(4) {
   justify-self: end;
 }
 
@@ -473,7 +477,8 @@ input[aria-invalid="true"] {
   color: #3F3F3F;
 }
 
-.pending-row > :last-child {
+/* nth-child(4), not :last-child, for the same reason as .gu-row above. */
+.pending-row > :nth-child(4) {
   justify-self: end;
 }
 
