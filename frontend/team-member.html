@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Team member</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="header">
+    <span class="header-title">Skills Catalog &amp; Inventory</span>
+    <div class="header-right">
+      <span class="header-badge">Resource Manager</span>
+      <span>Signed in as <strong id="header-person-name"></strong></span>
+      <button type="button" class="header-signout-btn" id="signout-btn">Sign out</button>
+    </div>
+  </header>
+
+  <main class="page" id="page-content">
+    <a href="team.html">Back to my team</a>
+    <div id="body-content"></div>
+  </main>
+
+  <script src="api.js"></script>
+  <script src="session.js"></script>
+  <script>
+    let session;
+    let personId;
+
+    function renderHeader() {
+      document.getElementById('header-person-name').textContent = session.personName;
+      document.getElementById('signout-btn').addEventListener('click', signOut);
+    }
+
+    function renderNotOnTeam() {
+      document.getElementById('body-content').innerHTML = `
+        <p class="page-subtitle">This person is not on your team.</p>
+        <a href="team.html">Back to my team</a>
+      `;
+    }
+
+    function tagClassFor(status) {
+      if (status === 'Approved') return 'tag-approved';
+      if (status === 'Requested') return 'tag-requested';
+      return 'tag-canceled';
+    }
+
+    function actionFor(skill) {
+      if (skill.status === 'Approved') {
+        return `<button type="button" class="cancel-link" data-action="remove" data-skill-id="${skill.skillId}">Remove</button>`;
+      }
+      if (skill.status === 'Canceled') {
+        return `<button type="button" class="cancel-link" data-action="bring-back" data-skill-id="${skill.skillId}">Bring back</button>`;
+      }
+      return '<a href="pending.html">Review request</a>';
+    }
+
+    async function renderPage() {
+      const result = await getMemberSkills(session.personId, personId);
+      if (result.error === 'NOT_DIRECT_REPORT') {
+        renderNotOnTeam();
+        return;
+      }
+
+      const assignable = await getAssignableSkills(session.personId, personId);
+      const skills = result.skills;
+      const countLabel = skills.length === 1 ? '1 skill' : `${skills.length} skills`;
+
+      const skillsRows = skills.length
+        ? skills
+            .map((skill) => {
+              const isCanceled = skill.status === 'Canceled';
+              const nameClass = isCanceled ? 'skill-name canceled' : 'skill-name';
+              return `
+                <div class="gu-row">
+                  <span class="${nameClass}">${skill.skillName}</span>
+                  <span>${skill.skillType}</span>
+                  <span class="tag ${tagClassFor(skill.status)}">${skill.status}</span>
+                  ${actionFor(skill)}
+                </div>
+              `;
+            })
+            .join('')
+        : '<p class="empty-state">This person has no skills yet.</p>';
+
+      const assignableOptions = assignable
+        .map((skill) => `<option value="${skill.skillId}">${skill.skillName}</option>`)
+        .join('');
+
+      document.getElementById('body-content').innerHTML = `
+        <h1>${result.personName}</h1>
+        <p class="page-subtitle">Skills you add are approved right away. Removing a skill sets it to Canceled.</p>
+
+        <div id="success-slot"></div>
+
+        <div class="card">
+          <div class="card-title-row">
+            <h2 class="card-title">Skills</h2>
+            <span class="card-count">${countLabel}</span>
+          </div>
+          ${
+            skills.length
+              ? `
+            <div class="gu-row header-row">
+              <span>Skill</span>
+              <span>Type</span>
+              <span>Status</span>
+              <span></span>
+            </div>
+          `
+              : ''
+          }
+          ${skillsRows}
+        </div>
+
+        <div class="card" style="margin-top: 24px;">
+          <div class="card-title-row">
+            <h2 class="card-title">Add a skill</h2>
+          </div>
+          <div class="form-group">
+            <label for="assignable-select">Skill</label>
+            <select id="assignable-select">
+              <option value="">Select a skill</option>
+              ${assignableOptions}
+            </select>
+          </div>
+          <button type="button" class="btn btn-primary" id="add-skill-btn">Add skill</button>
+        </div>
+      `;
+
+      document.querySelectorAll('[data-action="remove"]').forEach((button) => {
+        button.addEventListener('click', async () => {
+          await changeTeamSkillStatus(session.personId, personId, button.getAttribute('data-skill-id'), 'Canceled');
+          renderPage();
+        });
+      });
+
+      document.querySelectorAll('[data-action="bring-back"]').forEach((button) => {
+        button.addEventListener('click', async () => {
+          await changeTeamSkillStatus(session.personId, personId, button.getAttribute('data-skill-id'), 'Approved');
+          renderPage();
+        });
+      });
+
+      document.getElementById('add-skill-btn').addEventListener('click', async () => {
+        const select = document.getElementById('assignable-select');
+        const skillId = select.value;
+        if (!skillId) return;
+
+        const skillName = select.options[select.selectedIndex].text;
+        await addTeamSkill(session.personId, personId, skillId);
+        await renderPage();
+
+        document.getElementById('success-slot').innerHTML =
+          `<div class="success-note">${skillName} was added and approved.</div>`;
+      });
+    }
+
+    async function init() {
+      session = requireSignIn();
+      if (!session) return;
+
+      renderHeader();
+
+      const params = new URLSearchParams(window.location.search);
+      personId = params.get('personId');
+
+      await renderPage();
+    }
+
+    init();
+  </script>
+</body>
+</html>

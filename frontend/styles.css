@@ -359,6 +359,13 @@ input[aria-invalid="true"] {
   margin-top: 12px;
 }
 
+.success-note {
+  background: #CDEBD8;
+  padding: 12px 16px;
+  font-size: 14px;
+  margin-bottom: 24px;
+}
+
 .empty-state {
   font-size: 15px;
   color: #3F3F3F;
@@ -418,4 +425,63 @@ input[aria-invalid="true"] {
   font-size: 15px;
   font-family: inherit;
   cursor: pointer;
+}
+
+/* Resource Manager: My team page. Approved skills (2nd column) and View
+   profile (4th column) are right aligned; Pending requests (3rd) is left. */
+
+.team-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 140px 140px 110px;
+  align-items: center;
+  justify-items: start;
+  gap: 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid #B3B3B3;
+}
+
+.team-row.header-row {
+  font-size: 15px;
+  color: #3F3F3F;
+}
+
+.team-row > :nth-child(2),
+.team-row > :nth-child(4) {
+  justify-self: end;
+}
+
+.team-row:last-child {
+  border-bottom: none;
+}
+
+/* Resource Manager: Pending requests page. Its last column is wider than
+   .gu-row's to fit an Approve/Reject button pair, so it gets its own
+   shared grid-template-columns instead of reusing .gu-row's. */
+
+.pending-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 160px 120px 220px;
+  align-items: center;
+  justify-items: start;
+  gap: 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid #B3B3B3;
+}
+
+.pending-row.header-row {
+  font-size: 15px;
+  color: #3F3F3F;
+}
+
+.pending-row > :last-child {
+  justify-self: end;
+}
+
+.pending-row:last-child {
+  border-bottom: none;
+}
+
+.row-actions {
+  display: flex;
+  gap: 12px;
 }

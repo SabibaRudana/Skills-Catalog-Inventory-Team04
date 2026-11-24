@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My team</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="header">
+    <span class="header-title">Skills Catalog &amp; Inventory</span>
+    <div class="header-right">
+      <span class="header-badge">Resource Manager</span>
+      <span>Signed in as <strong id="header-person-name"></strong></span>
+      <button type="button" class="header-signout-btn" id="signout-btn">Sign out</button>
+    </div>
+  </header>
+
+  <main class="page">
+    <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; flex-wrap: wrap;">
+      <div>
+        <h1>My team</h1>
+        <p class="page-subtitle">Your direct reports. Skill counts show approved skills only.</p>
+      </div>
+      <a class="btn btn-primary" id="pending-link" href="pending.html">Pending requests (0)</a>
+    </div>
+
+    <div class="form-group" style="max-width: 500px;">
+      <label for="search-input">Who has a skill?</label>
+      <input type="text" id="search-input" placeholder="Search your team by skill, for example Java">
+    </div>
+
+    <div id="team-card"></div>
+  </main>
+
+  <script src="api.js"></script>
+  <script src="session.js"></script>
+  <script>
+    let session;
+    let searchTimer;
+
+    function renderHeader() {
+      document.getElementById('header-person-name').textContent = session.personName;
+      document.getElementById('signout-btn').addEventListener('click', signOut);
+    }
+
+    async function renderTeam() {
+      const search = document.getElementById('search-input').value;
+      const team = await getTeam(session.personId, search);
+      const cardEl = document.getElementById('team-card');
+
+      const totalWaiting = team.reduce((sum, p) => sum + p.pendingCount, 0);
+      document.getElementById('pending-link').textContent = `Pending requests (${totalWaiting})`;
+
+      if (team.length === 0) {
+        const message = search
+          ? 'No one on your team has that skill.'
+          : 'You have no direct reports.';
+        cardEl.innerHTML = `
+          <div class="card">
+            <div class="card-title-row">
+              <h2 class="card-title">${session.personName}'s team</h2>
+              <span class="card-count">0 people</span>
+            </div>
+            <p class="empty-state">${message}</p>
+          </div>
+        `;
+        return;
+      }
+
+      const countLabel = team.length === 1 ? '1 person' : `${team.length} people`;
+      const card = document.createElement('div');
+      card.className = 'card';
+      card.innerHTML = `
+        <div class="card-title-row">
+          <h2 class="card-title">${session.personName}'s team</h2>
+          <span class="card-count">${countLabel}</span>
+        </div>
+        <div class="team-row header-row">
+          <span>Name</span>
+          <span>Approved skills</span>
+          <span>Pending requests</span>
+          <span></span>
+        </div>
+      `;
+
+      for (const person of team) {
+        const row = document.createElement('div');
+        row.className = 'team-row';
+
+        const pendingCell =
+          person.pendingCount > 0
+            ? `<span class="tag tag-requested">${person.pendingCount} waiting</span>`
+            : '<span class="not-on-profile">None</span>';
+
+        row.innerHTML = `
+          <span class="skill-name">${person.personName}</span>
+          <span>${person.approvedCount}</span>
+          ${pendingCell}
+          <a href="team-member.html?personId=${person.personId}">View profile</a>
+        `;
+        card.appendChild(row);
+      }
+
+      cardEl.innerHTML = '';
+      cardEl.appendChild(card);
+    }
+
+    document.getElementById('search-input').addEventListener('input', () => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(renderTeam, 300);
+    });
+
+    async function init() {
+      session = requireSignIn();
+      if (!session) return;
+
+      renderHeader();
+      await renderTeam();
+    }
+
+    init();
+  </script>
+</body>
+</html>

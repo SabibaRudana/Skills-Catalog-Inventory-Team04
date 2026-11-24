@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pending requests</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="header">
+    <span class="header-title">Skills Catalog &amp; Inventory</span>
+    <div class="header-right">
+      <span class="header-badge">Resource Manager</span>
+      <span>Signed in as <strong id="header-person-name"></strong></span>
+      <button type="button" class="header-signout-btn" id="signout-btn">Sign out</button>
+    </div>
+  </header>
+
+  <main class="page">
+    <a href="team.html">Back to my team</a>
+    <h1>Pending requests</h1>
+    <p class="page-subtitle">Skills your team asked for. Approve adds the skill to their profile. Reject cancels the request.</p>
+
+    <div id="pending-card"></div>
+  </main>
+
+  <script src="api.js"></script>
+  <script src="session.js"></script>
+  <script>
+    let session;
+    let waitingCount = 0;
+
+    function renderHeader() {
+      document.getElementById('header-person-name').textContent = session.personName;
+      document.getElementById('signout-btn').addEventListener('click', signOut);
+    }
+
+    function updateWaitingCount(delta) {
+      waitingCount += delta;
+      document.getElementById('waiting-count').textContent =
+        waitingCount === 1 ? '1 waiting' : `${waitingCount} waiting`;
+    }
+
+    async function handleDecision(row, request, status) {
+      const result = await changeTeamSkillStatus(session.personId, request.personId, request.skillId, status);
+      if (result.error) return;
+
+      const tagClass = status === 'Approved' ? 'tag-approved' : 'tag-canceled';
+      row.querySelector('.row-actions').outerHTML = `<span class="tag ${tagClass}">${status}</span>`;
+      updateWaitingCount(-1);
+    }
+
+    async function renderPending() {
+      const requests = await getPendingRequests(session.personId);
+      waitingCount = requests.length;
+      const cardEl = document.getElementById('pending-card');
+
+      if (requests.length === 0) {
+        cardEl.innerHTML = `
+          <div class="card">
+            <div class="card-title-row">
+              <h2 class="card-title">Waiting for you</h2>
+              <span class="card-count"><span id="waiting-count">0 waiting</span></span>
+            </div>
+            <p class="empty-state">No pending requests. Your team is up to date.</p>
+          </div>
+        `;
+        return;
+      }
+
+      const card = document.createElement('div');
+      card.className = 'card';
+      card.innerHTML = `
+        <div class="card-title-row">
+          <h2 class="card-title">Waiting for you</h2>
+          <span class="card-count"><span id="waiting-count">${waitingCount} waiting</span></span>
+        </div>
+        <div class="pending-row header-row">
+          <span>Person</span>
+          <span>Skill</span>
+          <span>Type</span>
+          <span></span>
+        </div>
+      `;
+
+      for (const request of requests) {
+        const row = document.createElement('div');
+        row.className = 'pending-row';
+        row.innerHTML = `
+          <span class="skill-name">${request.personName}</span>
+          <span>${request.skillName}</span>
+          <span>${request.skillType}</span>
+          <div class="row-actions">
+            <button type="button" class="btn btn-primary" aria-label="Approve ${request.skillName} for ${request.personName}">Approve</button>
+            <button type="button" class="btn btn-secondary" aria-label="Reject ${request.skillName} for ${request.personName}">Reject</button>
+          </div>
+        `;
+
+        const [approveBtn, rejectBtn] = row.querySelectorAll('button');
+        approveBtn.addEventListener('click', () => handleDecision(row, request, 'Approved'));
+        rejectBtn.addEventListener('click', () => handleDecision(row, request, 'Canceled'));
+
+        card.appendChild(row);
+      }
+
+      cardEl.innerHTML = '';
+      cardEl.appendChild(card);
+    }
+
+    async function init() {
+      session = requireSignIn();
+      if (!session) return;
+
+      renderHeader();
+      await renderPending();
+    }
+
+    init();
+  </script>
+</body>
+</html>
