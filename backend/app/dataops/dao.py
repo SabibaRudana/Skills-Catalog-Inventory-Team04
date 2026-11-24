@@ -4,6 +4,9 @@
 from abc import ABC, abstractmethod
 from typing import Optional
 
+from sqlalchemy import func
+from sqlalchemy.orm import Session
+
 from app.catalog.models import PersonSkill, Skill
 from app.myskills.models import Person
 
@@ -111,3 +114,53 @@ class InMemoryDataOpsDAO(DataOpsDAO):
         person = Person(person_id=person_id, person_name=person_name)
         self._people.append(person)
         return person
+
+
+class PostgresDataOpsDAO(DataOpsDAO):
+    """Talks to the real skill, person and person_skill tables through SQLAlchemy."""
+
+    def __init__(self, db: Session):
+        self._db = db
+
+    def list_all_skills(self) -> list[Skill]:
+        return self._db.query(Skill).all()
+
+    def list_all_people(self) -> list[Person]:
+        return self._db.query(Person).all()
+
+    def list_all_person_skills(self) -> list[PersonSkill]:
+        return self._db.query(PersonSkill).all()
+
+    def find_skill_by_name(self, name: str) -> Optional[Skill]:
+        return (
+            self._db.query(Skill)
+            .filter(func.lower(Skill.skill_name) == name.strip().lower())
+            .first()
+        )
+
+    def find_people_by_name(self, name: str) -> list[Person]:
+        return (
+            self._db.query(Person)
+            .filter(func.lower(Person.person_name) == name.strip().lower())
+            .all()
+        )
+
+    def find_person_skill(self, person_id: int, skill_id: int) -> Optional[PersonSkill]:
+        return self._db.get(PersonSkill, (person_id, skill_id))
+
+    def save_skill(self, skill: Skill) -> Skill:
+        self._db.add(skill)
+        self._db.commit()
+        self._db.refresh(skill)
+        return skill
+
+    def save_person_skill(self, person_skill: PersonSkill) -> PersonSkill:
+        self._db.add(person_skill)
+        self._db.commit()
+        self._db.refresh(person_skill)
+        return person_skill
+
+    def update_person_skill(self, person_skill: PersonSkill) -> PersonSkill:
+        self._db.commit()
+        self._db.refresh(person_skill)
+        return person_skill
