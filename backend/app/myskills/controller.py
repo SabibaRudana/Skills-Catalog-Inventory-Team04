@@ -41,8 +41,12 @@ def _to_my_skill_response(skill_id: int, status: str, skill_dao: SkillDAO) -> My
 @router.get("/people", response_model=list[PersonResponse])
 def get_people(service: MySkillsService = Depends(get_myskills_service)):
     people = sorted(service.list_people(), key=lambda p: p.person_name.lower())
+    manager_ids = {p.manager_person_id for p in people if getattr(p, "manager_person_id", None)}
     return [
-        PersonResponse(personId=p.person_id, personName=p.person_name, isAdmin=bool(p.is_admin))
+        PersonResponse(
+            personId=p.person_id, personName=p.person_name, isAdmin=bool(p.is_admin),
+            isManager=p.person_id in manager_ids,
+        )
         for p in people
     ]
 

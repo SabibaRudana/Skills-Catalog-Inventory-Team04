@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Find by skill</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="header">
+    <span class="header-title">Skills Catalog &amp; Inventory</span>
+    <div class="header-right" id="header-right"></div>
+  </header>
+  <nav class="rm-tabs" id="rm-tabs" aria-label="Resource Manager"></nav>
+
+  <main class="page">
+    <h1>Find by skill</h1>
+    <p class="page-subtitle">Who on your team has a skill? Only approved skills count, highest proficiency first.</p>
+
+    <div class="filter-row">
+      <div class="form-group filter-search">
+        <label for="skill-select">Skill</label>
+        <select id="skill-select"><option value="">Select a skill</option></select>
+      </div>
+    </div>
+
+    <div id="results"></div>
+  </main>
+
+  <script src="api.js"></script>
+  <script src="session.js"></script>
+  <script src="header.js"></script>
+  <script src="rm-tabs.js"></script>
+  <script>
+    // RM-10 Search Team by Skill
+    let session;
+
+    async function renderResults(skillId) {
+      const resultsEl = document.getElementById('results');
+      if (!skillId) {
+        resultsEl.innerHTML = '';
+        return;
+      }
+      const result = await findTeamBySkill(session.personId, skillId);
+      if (result.error) {
+        resultsEl.innerHTML = `<div class="alert" role="alert"><span>${esc(result.message)}</span></div>`;
+        return;
+      }
+      if (result.people.length === 0) {
+        resultsEl.innerHTML = `<div class="card"><p class="empty-state">No one on your team has ${esc(result.skillName)} approved.</p></div>`;
+        return;
+      }
+      const rows = result.people.map((p) => `
+        <tr>
+          <td class="skill-name">${esc(p.personName)}</td>
+          <td>${proficiencyMeter(p.proficiency, p.proficiencyName)}</td>
+          <td class="col-action"><a href="team-member.html?personId=${p.personId}">View profile</a></td>
+        </tr>`).join('');
+      resultsEl.innerHTML = `
+        <div class="card">
+          <div class="card-title-row">
+            <h2 class="card-title">${esc(result.skillName)}</h2>
+            <span class="card-count">${result.people.length === 1 ? '1 person' : `${result.people.length} people`}</span>
+          </div>
+          <div class="table-scroll">
+            <table class="data-table">
+              <colgroup><col><col style="width: 240px;"><col style="width: 120px;"></colgroup>
+              <thead><tr><th scope="col">Name</th><th scope="col">Proficiency</th><th scope="col" class="col-action"></th></tr></thead>
+              <tbody>${rows}</tbody>
+            </table>
+          </div>
+        </div>`;
+    }
+
+    async function init() {
+      session = requireManager();
+      if (!session) return;
+      renderHeader('resource-manager');
+      await renderRMTabs('find', session.personId);
+
+      const skills = (await getCatalog()).filter((s) => s.status === 'Approved');
+      const select = document.getElementById('skill-select');
+      const types = [...new Set(skills.map((s) => s.type))];
+      select.innerHTML += types.map((type) => `
+        <optgroup label="${esc(type)}">
+          ${skills.filter((s) => s.type === type).sort((a, b) => a.name.localeCompare(b.name))
+            .map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}
+        </optgroup>`).join('');
+
+      const preset = new URLSearchParams(window.location.search).get('skillId');
+      if (preset) select.value = preset;
+      select.addEventListener('change', () => renderResults(select.value));
+      renderResults(select.value);
+    }
+
+    init();
+  </script>
+</body>
+</html>

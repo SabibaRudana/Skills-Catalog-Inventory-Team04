@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My team</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="header">
+    <span class="header-title">Skills Catalog &amp; Inventory</span>
+    <div class="header-right" id="header-right"></div>
+  </header>
+  <nav class="rm-tabs" id="rm-tabs" aria-label="Resource Manager"></nav>
+
+  <main class="page">
+    <h1>My team</h1>
+    <p class="page-subtitle">Your direct reports, their approved skills, and requests waiting for you.</p>
+    <div id="team-card"></div>
+  </main>
+
+  <script src="api.js"></script>
+  <script src="session.js"></script>
+  <script src="header.js"></script>
+  <script src="rm-tabs.js"></script>
+  <script>
+    // RM-01 View My Team
+    async function renderTeam(session) {
+      const team = await getTeam(session.personId);
+      const cardEl = document.getElementById('team-card');
+
+      if (team.error) {
+        cardEl.innerHTML = `<div class="alert" role="alert"><span>${esc(team.message)}</span></div>`;
+        return;
+      }
+      if (team.length === 0) {
+        cardEl.innerHTML = '<div class="card"><p class="empty-state">No direct reports are assigned to you.</p></div>';
+        return;
+      }
+
+      const rows = team.map((person) => `
+        <tr>
+          <td class="skill-name">${esc(person.personName)}</td>
+          <td>${esc(person.department || '–')}</td>
+          <td class="col-number">${person.approvedCount}</td>
+          <td>${person.pendingCount > 0
+            ? `<span class="tag tag-requested">${person.pendingCount} pending</span>`
+            : '<span class="not-on-profile">None</span>'}</td>
+          <td class="col-action"><a href="team-member.html?personId=${person.personId}">View profile</a></td>
+        </tr>`).join('');
+
+      cardEl.innerHTML = `
+        <div class="card">
+          <div class="card-title-row">
+            <h2 class="card-title">${esc(session.personName)}'s team</h2>
+            <span class="card-count">${team.length === 1 ? '1 person' : `${team.length} people`}</span>
+          </div>
+          <div class="table-scroll">
+            <table class="data-table">
+              <colgroup><col><col><col style="width: 140px;"><col style="width: 150px;"><col style="width: 120px;"></colgroup>
+              <thead>
+                <tr>
+                  <th scope="col">Name</th>
+                  <th scope="col">Department</th>
+                  <th scope="col" class="col-number">Approved skills</th>
+                  <th scope="col">Pending requests</th>
+                  <th scope="col" class="col-action"></th>
+                </tr>
+              </thead>
+              <tbody>${rows}</tbody>
+            </table>
+          </div>
+        </div>`;
+    }
+
+    async function init() {
+      const session = requireManager();
+      if (!session) return;
+      renderHeader('resource-manager');
+      await renderRMTabs('team', session.personId);
+      await renderTeam(session);
+    }
+
+    init();
+  </script>
+</body>
+</html>

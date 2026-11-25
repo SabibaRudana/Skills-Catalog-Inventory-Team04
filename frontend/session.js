@@ -6,9 +6,10 @@ const SESSION_KEYS = {
   personId: 'personId',
   personName: 'personName',
   isAdmin: 'isAdmin',
+  isManager: 'isManager',
 };
 
-// Returns { personId, personName, isAdmin }, or null if nobody is signed in.
+// Returns { personId, personName, isAdmin, isManager }, or null if nobody is signed in.
 function getSession() {
   const personId = localStorage.getItem(SESSION_KEYS.personId);
   const personName = localStorage.getItem(SESSION_KEYS.personName);
@@ -21,6 +22,7 @@ function getSession() {
     personId,
     personName,
     isAdmin: localStorage.getItem(SESSION_KEYS.isAdmin) === 'true',
+    isManager: localStorage.getItem(SESSION_KEYS.isManager) === 'true',
   };
 }
 
@@ -29,6 +31,7 @@ function signIn(person) {
   localStorage.setItem(SESSION_KEYS.personId, person.personId);
   localStorage.setItem(SESSION_KEYS.personName, person.personName);
   localStorage.setItem(SESSION_KEYS.isAdmin, String(person.isAdmin));
+  localStorage.setItem(SESSION_KEYS.isManager, String(Boolean(person.isManager)));
   window.location.href = 'my-skills.html';
 }
 
@@ -37,6 +40,7 @@ function signOut() {
   localStorage.removeItem(SESSION_KEYS.personId);
   localStorage.removeItem(SESSION_KEYS.personName);
   localStorage.removeItem(SESSION_KEYS.isAdmin);
+  localStorage.removeItem(SESSION_KEYS.isManager);
   window.location.href = 'login.html';
 }
 
@@ -60,6 +64,20 @@ function requireAdmin() {
     return null;
   }
   if (!session.isAdmin) {
+    window.location.href = 'my-skills.html';
+    return null;
+  }
+  return session;
+}
+
+// For the Resource Manager pages: only people with direct reports. Redirects
+// to the sign in page if nobody is signed in, or to My skills otherwise.
+function requireManager() {
+  const session = requireSignIn();
+  if (!session) {
+    return null;
+  }
+  if (!session.isManager) {
     window.location.href = 'my-skills.html';
     return null;
   }

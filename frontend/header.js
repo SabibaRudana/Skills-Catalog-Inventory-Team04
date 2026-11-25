@@ -5,19 +5,23 @@
 
 const HEADER_ITEMS = [
   { page: 'my-skills', label: 'My skills', href: 'my-skills.html', adminOnly: false },
+  { page: 'resource-manager', label: 'Resource Manager', href: 'team.html', managerOnly: true },
   { page: 'workforce-planner', label: 'Workforce Planner', href: 'index.html', adminOnly: true },
   { page: 'business-operations', label: 'Business Operations', href: 'import-export.html', adminOnly: true },
 ];
 
-// Fills in "Signed in as {name}", then My skills / Workforce Planner /
-// Business Operations (the last two only for an admin), then Sign out,
+// Fills in "Signed in as {name}", then My skills / Resource Manager (only
+// for someone with direct reports) / Workforce Planner / Business
+// Operations (the last two only for an admin), then Sign out,
 // always in that fixed order. activePage marks which one (if any) is the
 // current page, shown as a box instead of a link.
 function renderHeader(activePage) {
   const session = getSession();
   if (!session) return;
 
-  const items = HEADER_ITEMS.filter((item) => !item.adminOnly || session.isAdmin)
+  const items = HEADER_ITEMS.filter(
+    (item) => (!item.adminOnly || session.isAdmin) && (!item.managerOnly || session.isManager)
+  )
     .map((item) =>
       item.page === activePage
         ? `<span class="header-badge">${item.label}</span>`

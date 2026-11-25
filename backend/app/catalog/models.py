@@ -2,7 +2,7 @@
 
 import enum
 
-from sqlalchemy import Column, ForeignKey, Integer, String
+from sqlalchemy import Column, DateTime, FetchedValue, ForeignKey, Integer, SmallInteger, String, Text
 from sqlalchemy.orm import declarative_base, relationship
 
 Base = declarative_base()
@@ -43,5 +43,16 @@ class PersonSkill(Base):
     person_id = Column(Integer, ForeignKey("person.person_id"), primary_key=True)
     skill_id = Column(Integer, ForeignKey("skill.skill_id"), primary_key=True)
     status = Column(String(20), nullable=False)
+
+    # Review details used by the Resource Manager pages. The database fills
+    # in the defaults, so code that leaves these out keeps working.
+    person_skill_id = Column(Integer, server_default=FetchedValue(), unique=True)
+    proficiency = Column(SmallInteger, server_default=FetchedValue())
+    requested_by = Column(Integer, ForeignKey("person.person_id"))
+    requested_date = Column(DateTime(timezone=True), server_default=FetchedValue())
+    employee_note = Column(Text)
+    reviewed_by = Column(Integer, ForeignKey("person.person_id"))
+    reviewed_date = Column(DateTime(timezone=True))
+    review_note = Column(Text)
 
     skill = relationship("Skill", back_populates="person_skills")

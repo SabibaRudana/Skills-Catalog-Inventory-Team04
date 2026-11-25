@@ -10,8 +10,11 @@ SE4485 Group 4 project for Sabre Corporation. A web app that keeps a skills cata
 | Workforce Planner | `index.html`, `add.html`, `edit.html` | Admins |
 | General User | `my-skills.html`, `browse.html` | Everyone |
 | Business Operations | `import-export.html` | Admins |
+| Resource Manager | `team.html`, `team-member.html`, `pending.html`, `find.html` | Anyone with direct reports |
 
-Not built yet: Resource Manager, Organizational Leader.
+Not built yet: Organizational Leader.
+
+Resource Manager covers RM-01 to RM-10: My team, a team member's profile (add, remove, bring back, change proficiency), pending requests (approve, reject with a note, bulk), and find by skill. Try it as Brantley Whitney (7 direct reports, 3 pending requests). If you signed in before this update, sign out and back in so the Resource Manager link appears.
 
 ## Run it
 
@@ -59,6 +62,7 @@ The sign in page lists the sponsor's 988 people. Type part of a name in "Find yo
 | Sign in as | You can use |
 |---|---|
 | An admin: Monica Sullivan, Evan Castillo, Eva McPherson, Foster Avila, Amiyah Wu, Kyson Salinas or Nicole McLean | Workforce Planner, Business Operations and General User |
+| A manager, for example Brantley Whitney | Resource Manager and General User |
 | Anyone else, for example Kamryn Villa | General User only |
 
 There are no passwords. Anyone can pick any name. This is a temporary stand-in for the demo, not real security.

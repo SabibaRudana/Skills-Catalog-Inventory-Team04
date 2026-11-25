@@ -10,6 +10,7 @@ class PersonResponse(BaseModel):
     personId: int
     personName: str
     isAdmin: bool
+    isManager: bool = False
 
 
 class MySkillResponse(BaseModel):

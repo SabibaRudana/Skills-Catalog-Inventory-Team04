@@ -13,6 +13,15 @@ from app.catalog.service import DuplicateSkillNameError, InvalidSkillNameError, 
 from app.dataops.controller import router as dataops_router
 from app.dataops.service import InvalidExportStatusError, MissingColumnError, UnsupportedFileError
 from app.myskills.controller import router as myskills_router
+from app.team.controller import router as team_router
+from app.team.service import (
+    AlreadyApprovedError,
+    InvalidProficiencyError,
+    InvalidStatusChangeError,
+    NotDirectReportError,
+    RequestPendingError,
+    SkillRetiredError,
+)
 from app.myskills.service import (
     AlreadyOnProfileError,
     CannotCancelError,
@@ -26,6 +35,7 @@ app = FastAPI(title="Workforce Planner API")
 app.include_router(catalog_router)
 app.include_router(myskills_router)
 app.include_router(dataops_router)
+app.include_router(team_router)
 
 
 @app.get("/health")
@@ -123,6 +133,63 @@ def handle_invalid_export_status(request: Request, exc: InvalidExportStatusError
     return JSONResponse(
         status_code=422,
         content={"error": "INVALID_STATUS", "message": str(exc)},
+    )
+
+
+# --- Resource Manager ---
+
+
+@app.exception_handler(NotDirectReportError)
+def handle_not_direct_report(request: Request, exc: NotDirectReportError):
+    return JSONResponse(
+        status_code=403,
+        content={"error": "NOT_DIRECT_REPORT", "message": "This person is not on your team."},
+    )
+
+
+@app.exception_handler(AlreadyApprovedError)
+def handle_already_approved(request: Request, exc: AlreadyApprovedError):
+    return JSONResponse(
+        status_code=409,
+        content={"error": "ALREADY_APPROVED", "message": "This person already has that skill approved."},
+    )
+
+
+@app.exception_handler(RequestPendingError)
+def handle_request_pending(request: Request, exc: RequestPendingError):
+    return JSONResponse(
+        status_code=409,
+        content={
+            "error": "REQUEST_PENDING",
+            "message": "This person already requested that skill. Review it in Pending requests.",
+        },
+    )
+
+
+@app.exception_handler(InvalidStatusChangeError)
+def handle_invalid_status_change(request: Request, exc: InvalidStatusChangeError):
+    return JSONResponse(
+        status_code=409,
+        content={"error": "INVALID_CHANGE", "message": "That change is not allowed for this skill right now."},
+    )
+
+
+@app.exception_handler(SkillRetiredError)
+def handle_skill_retired(request: Request, exc: SkillRetiredError):
+    return JSONResponse(
+        status_code=409,
+        content={
+            "error": "SKILL_RETIRED",
+            "message": "This skill is canceled in the catalog, so it cannot be approved. Reject the request instead.",
+        },
+    )
+
+
+@app.exception_handler(InvalidProficiencyError)
+def handle_invalid_proficiency(request: Request, exc: InvalidProficiencyError):
+    return JSONResponse(
+        status_code=422,
+        content={"error": "INVALID_PROFICIENCY", "message": str(exc)},
     )
 
 
