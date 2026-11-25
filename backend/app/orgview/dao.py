@@ -5,6 +5,9 @@
 from abc import ABC, abstractmethod
 from typing import Optional
 
+from sqlalchemy import text
+from sqlalchemy.orm import Session
+
 from app.catalog.models import PersonSkill, PersonSkillStatus, Skill, SkillStatus
 from app.myskills.models import Person
 
@@ -98,3 +101,42 @@ class InMemoryOrgViewDAO(OrgViewDAO):
     def add_person_skill(self, person_id: int, skill_id: int, status: str) -> None:
         """Test helper: adds a person_skill row."""
         self._person_skills.append((person_id, skill_id, status))
+
+
+class PostgresOrgViewDAO(OrgViewDAO):
+    """Talks to the real person, organization, skill and person_skill
+    tables through SQLAlchemy."""
+
+    def __init__(self, db: Session):
+        self._db = db
+
+    def find_person(self, person_id: int) -> Optional[Person]:
+        return self._db.get(Person, person_id)
+
+    def organization_name(self, organization_id: Optional[int]) -> Optional[str]:
+        if organization_id is None:
+            return None
+        return self._db.execute(
+            text("SELECT organization_name FROM organization WHERE organization_id = :id"),
+            {"id": organization_id},
+        ).scalar()
+
+    def list_people_in_organization(self, organization_id: Optional[int]) -> list[Person]:
+        return self._db.query(Person).filter(Person.organization_id == organization_id).all()
+
+    def list_approved_skills(self) -> list[Skill]:
+        return self._db.query(Skill).filter(Skill.status == SkillStatus.APPROVED.value).all()
+
+    def find_skill(self, skill_id: int) -> Optional[Skill]:
+        return self._db.get(Skill, skill_id)
+
+    def list_approved_person_skills_in_organization(self, organization_id: Optional[int]) -> list[PersonSkill]:
+        return (
+            self._db.query(PersonSkill)
+            .join(Person, Person.person_id == PersonSkill.person_id)
+            .filter(
+                Person.organization_id == organization_id,
+                PersonSkill.status == PersonSkillStatus.APPROVED.value,
+            )
+            .all()
+        )
