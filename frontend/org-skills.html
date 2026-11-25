@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Skills in my organization</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="header">
+    <span class="header-title">Skills Catalog &amp; Inventory</span>
+    <div class="header-right" id="header-right"></div>
+  </header>
+
+  <main class="page">
+    <h1>Skills in my organization</h1>
+    <p class="page-subtitle">Approved skills, with the most people first. Only approved skills held by approved people are counted.</p>
+
+    <div id="org-skills-card"></div>
+  </main>
+
+  <script src="api.js"></script>
+  <script src="session.js"></script>
+  <script src="header.js"></script>
+  <script>
+    function countLabel(count, singular, plural) {
+      return count === 1 ? `1 ${singular}` : `${count} ${plural}`;
+    }
+
+    async function renderOrgSkills(session) {
+      const result = await getOrgSkills(session.personId);
+      const cardEl = document.getElementById('org-skills-card');
+
+      const skillsLabel = countLabel(result.skills.length, 'skill', 'skills');
+      const peopleLabel = countLabel(result.peopleCount, 'person', 'people');
+
+      if (result.skills.length === 0) {
+        cardEl.innerHTML = `
+          <div class="card">
+            <div class="card-title-row">
+              <h2 class="card-title">${result.organizationName}</h2>
+              <span class="card-count">${skillsLabel} &middot; ${peopleLabel}</span>
+            </div>
+            <p class="empty-state">There are no approved skills yet.</p>
+          </div>
+        `;
+        return;
+      }
+
+      const maxCount = Math.max(0, ...result.skills.map((s) => s.peopleCount));
+
+      const rows = result.skills
+        .map((skill) => {
+          const pct = maxCount === 0 ? 0 : (skill.peopleCount / maxCount) * 100;
+          return `
+            <tr>
+              <td class="skill-name">${skill.skillName}</td>
+              <td>${skill.skillType}</td>
+              <td class="col-number">${skill.peopleCount}</td>
+              <td>
+                <div class="coverage-bar" aria-hidden="true">
+                  <div class="coverage-fill" style="width: ${pct}%;"></div>
+                </div>
+              </td>
+              <td class="col-action">
+                <a href="org-people.html?skillId=${skill.skillId}" aria-label="View people with ${skill.skillName}">View people</a>
+              </td>
+            </tr>
+          `;
+        })
+        .join('');
+
+      cardEl.innerHTML = `
+        <div class="card">
+          <div class="card-title-row">
+            <h2 class="card-title">${result.organizationName}</h2>
+            <span class="card-count">${skillsLabel} &middot; ${peopleLabel}</span>
+          </div>
+          <div class="table-scroll">
+            <table class="data-table">
+              <colgroup>
+                <col>
+                <col style="width: 140px;">
+                <col style="width: 90px;">
+                <col style="width: 180px;">
+                <col style="width: 120px;">
+              </colgroup>
+              <thead>
+                <tr>
+                  <th scope="col">Skill</th>
+                  <th scope="col">Type</th>
+                  <th scope="col" class="col-number">People</th>
+                  <th scope="col">Coverage</th>
+                  <th scope="col" class="col-action"></th>
+                </tr>
+              </thead>
+              <tbody>${rows}</tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    async function init() {
+      const session = requireSignIn();
+      if (!session) return;
+
+      renderHeader('organizational-leader');
+      await renderOrgSkills(session);
+    }
+
+    init();
+  </script>
+</body>
+</html>

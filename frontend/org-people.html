@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>People with a skill</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="header">
+    <span class="header-title">Skills Catalog &amp; Inventory</span>
+    <div class="header-right" id="header-right"></div>
+  </header>
+
+  <main class="page">
+    <a href="org-skills.html">Back to skills</a>
+    <h1 id="skill-name-heading"></h1>
+    <p class="page-subtitle" id="subtitle"></p>
+
+    <div id="org-people-card"></div>
+  </main>
+
+  <script src="api.js"></script>
+  <script src="session.js"></script>
+  <script src="header.js"></script>
+  <script>
+    function countLabel(count, singular, plural) {
+      return count === 1 ? `1 ${singular}` : `${count} ${plural}`;
+    }
+
+    function showNotAvailable() {
+      document.querySelector('main').innerHTML = `
+        <a href="org-skills.html">Back to skills</a>
+        <p class="page-subtitle">This skill is not available.</p>
+      `;
+    }
+
+    async function renderOrgPeople(session, skillId) {
+      const result = await getOrgPeopleWithSkill(session.personId, skillId);
+      if (result.error) {
+        showNotAvailable();
+        return;
+      }
+
+      document.getElementById('skill-name-heading').textContent = result.skillName;
+      document.getElementById('subtitle').textContent =
+        `${result.skillType}. ${countLabel(result.peopleCount, 'person', 'people')} in ${result.organizationName} have this skill approved.`;
+
+      const cardEl = document.getElementById('org-people-card');
+      const peopleLabel = countLabel(result.peopleCount, 'person', 'people');
+
+      if (result.people.length === 0) {
+        cardEl.innerHTML = `
+          <div class="card">
+            <div class="card-title-row">
+              <h2 class="card-title">People with ${result.skillName}</h2>
+              <span class="card-count">${peopleLabel}</span>
+            </div>
+            <p class="empty-state">No one in your organization has this skill yet.</p>
+          </div>
+        `;
+        return;
+      }
+
+      const rows = result.people
+        .map(
+          (person) => `
+            <tr>
+              <td class="skill-name">${person.personName}</td>
+              <td>${person.managerName || 'No manager'}</td>
+            </tr>
+          `
+        )
+        .join('');
+
+      cardEl.innerHTML = `
+        <div class="card">
+          <div class="card-title-row">
+            <h2 class="card-title">People with ${result.skillName}</h2>
+            <span class="card-count">${peopleLabel}</span>
+          </div>
+          <div class="table-scroll">
+            <table class="data-table">
+              <colgroup>
+                <col>
+                <col style="width: 220px;">
+              </colgroup>
+              <thead>
+                <tr>
+                  <th scope="col">Name</th>
+                  <th scope="col">Manager</th>
+                </tr>
+              </thead>
+              <tbody>${rows}</tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    async function init() {
+      const session = requireSignIn();
+      if (!session) return;
+
+      renderHeader('organizational-leader');
+
+      const params = new URLSearchParams(window.location.search);
+      const skillId = params.get('skillId');
+      if (!skillId) {
+        showNotAvailable();
+        return;
+      }
+
+      await renderOrgPeople(session, skillId);
+    }
+
+    init();
+  </script>
+</body>
+</html>

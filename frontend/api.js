@@ -226,3 +226,24 @@ function decideRequests(managerId, requests, status, note) {
 function findTeamBySkill(managerId, skillId) {
   return rmFetch(`${managerId}/find-by-skill?skillId=${encodeURIComponent(skillId)}`);
 }
+
+// --- Organizational Leader: skills and people in my organization ---
+
+// OL-01: approved skills in the leader's organization, most people first.
+async function getOrgSkills(personId) {
+  const response = await fetch(`${API_BASE}/leaders/${personId}/skills`);
+  if (!response.ok) {
+    return { error: 'NOT_FOUND' };
+  }
+  return response.json();
+}
+
+// OL-02: people in the leader's organization with the skill approved, or
+// { error: 'NOT_FOUND' } if the skill does not exist or is canceled.
+async function getOrgPeopleWithSkill(personId, skillId) {
+  const response = await fetch(`${API_BASE}/leaders/${personId}/skills/${skillId}/people`);
+  if (!response.ok) {
+    return { error: 'NOT_FOUND' };
+  }
+  return response.json();
+}
