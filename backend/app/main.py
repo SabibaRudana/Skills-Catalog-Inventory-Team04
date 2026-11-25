@@ -13,6 +13,7 @@ from app.catalog.service import DuplicateSkillNameError, InvalidSkillNameError, 
 from app.dataops.controller import router as dataops_router
 from app.dataops.service import InvalidExportStatusError, MissingColumnError, UnsupportedFileError
 from app.myskills.controller import router as myskills_router
+from app.orgview.controller import router as orgview_router
 from app.team.controller import router as team_router
 from app.team.service import (
     AlreadyApprovedError,
@@ -36,6 +37,7 @@ app.include_router(catalog_router)
 app.include_router(myskills_router)
 app.include_router(dataops_router)
 app.include_router(team_router)
+app.include_router(orgview_router)
 
 
 @app.get("/health")
