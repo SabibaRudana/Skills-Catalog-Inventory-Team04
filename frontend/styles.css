@@ -601,3 +601,17 @@ input[aria-invalid="true"] {
 .meter-wrap {
   white-space: nowrap;
 }
+
+/* Organizational Leader: coverage bar */
+
+.coverage-bar {
+  width: 100%;
+  max-width: 160px;
+  height: 8px;
+  background: #E5E0D2;
+}
+
+.coverage-fill {
+  height: 100%;
+  background: #000000;
+}

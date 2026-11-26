@@ -11,8 +11,7 @@ SE4485 Group 4 project for Sabre Corporation. A web app that keeps a skills cata
 | General User | `my-skills.html`, `browse.html` | Everyone |
 | Business Operations | `import-export.html` | Admins |
 | Resource Manager | `team.html`, `team-member.html`, `pending.html`, `find.html` | Anyone with direct reports |
-
-Not built yet: Organizational Leader.
+| Organizational Leader | `org-skills.html`, `org-people.html` | Everyone |
 
 Resource Manager covers RM-01 to RM-10: My team, a team member's profile (add, remove, bring back, change proficiency), pending requests (approve, reject with a note, bulk), and find by skill. Try it as Brantley Whitney (7 direct reports, 3 pending requests). If you signed in before this update, sign out and back in so the Resource Manager link appears.
 
@@ -61,9 +60,9 @@ The sign in page lists the sponsor's 988 people. Type part of a name in "Find yo
 
 | Sign in as | You can use |
 |---|---|
-| An admin: Monica Sullivan, Evan Castillo, Eva McPherson, Foster Avila, Amiyah Wu, Kyson Salinas or Nicole McLean | Workforce Planner, Business Operations and General User |
-| A manager, for example Brantley Whitney | Resource Manager and General User |
-| Anyone else, for example Kamryn Villa | General User only |
+| An admin: Monica Sullivan, Evan Castillo, Eva McPherson, Foster Avila, Amiyah Wu, Kyson Salinas or Nicole McLean | Workforce Planner, Business Operations, Organizational Leader and General User |
+| A manager, for example Brantley Whitney | Resource Manager, Organizational Leader and General User |
+| Anyone else, for example Kamryn Villa | Organizational Leader and General User |
 
 There are no passwords. Anyone can pick any name. This is a temporary stand-in for the demo, not real security.
 
@@ -95,6 +94,17 @@ Two sample files in `backend/sample_files/` to try it with:
 | `POST /api/imports/resource-skills` (multipart field `file`) | Import resource skills | 200 | 422 `UNSUPPORTED_FILE`, 422 `MISSING_COLUMN` |
 | `GET /api/exports/skills-catalog?status=` | Download the catalog as CSV | 200 (`text/csv`) | 422 `INVALID_STATUS` |
 | `GET /api/exports/skills-inventory?status=` | Download the inventory as CSV | 200 (`text/csv`) | 422 `INVALID_STATUS` |
+
+## Organizational Leader
+
+Two pages: `org-skills.html` lists the approved skills held in your own organization, most people first, with a coverage bar; click "View people" (on `org-people.html`) to see who in your organization has that skill approved. Sign in as any person and open "Organizational Leader" in the header — everyone sees their own organization, there is no separate leader role in the sponsor data. Only Approved catalog skills and Approved person skills are counted.
+
+If a person's skills list looks empty, use the Resource Manager or Business Operations pages first to approve some skills for people in that organization, or try a different person.
+
+| Method and path | Purpose | Success | Errors |
+|---|---|---|---|
+| `GET /api/leaders/{personId}/skills` | Approved skills in the person's organization, most people first | 200 | 404 unknown person |
+| `GET /api/leaders/{personId}/skills/{skillId}/people` | People in the organization with that skill approved | 200 | 404 unknown person, 404 skill not found or canceled |
 
 ## Add your own part
 
