@@ -119,3 +119,21 @@ If a person's skills list looks empty, use the Resource Manager or Business Oper
 The database is described in `backend/db/README.md`: every table, the rules the database enforces on its own, and the error codes to catch.
 
 The sponsor's spreadsheet in `sample data/` is the source of truth for tables and allowed values. If anything here disagrees with it, the spreadsheet wins.
+
+## Deploy to Google Cloud
+
+Runs on Cloud Run (app), Cloud SQL for PostgreSQL (database) and Cloud Storage (seed file plus an archive of every import upload and export download). All scripts are in `deploy/`; settings are in `deploy/config.sh` (project `skills-catalog-and-inventory`, region `us-central1`). Expect roughly $10 to $15 a month, almost all of it Cloud SQL.
+
+Install the [gcloud CLI](https://cloud.google.com/sdk/docs/install), then:
+
+```bash
+gcloud auth login
+./deploy/provision.sh    # once: APIs, database, bucket, secret, service account, budget alert
+INVOKERS="user:you@gmail.com user:teammate@gmail.com" ./deploy/deploy.sh   # every release
+```
+
+- **Access is private.** The sign in page has no passwords, so the service does not allow public access. Only the Google accounts in `INVOKERS` can reach it. To open it from your machine: `gcloud run services proxy skills-catalog --region us-central1 --port 8080`, then visit http://127.0.0.1:8080.
+- **Re-seed or re-apply the schema:** `deploy.sh` runs the `skills-db-init` job every time (safe to repeat).
+- **Archive:** uploads and exports are copied to `gs://<project>-data/archive/...`. Local runs skip this (it only turns on when `ARCHIVE_BUCKET` is set).
+- **Save credits:** `./deploy/pause.sh` stops the database between demos, `./deploy/resume.sh` starts it again.
+- **Delete everything:** `./deploy/teardown.sh`.
