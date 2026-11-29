@@ -27,16 +27,19 @@ gcloud run jobs execute "$INIT_JOB" --region "$REGION" --wait
 
 echo "== Deploying service"
 gcloud run deploy "$SERVICE" --image "$IMAGE" --region "$REGION" "${COMMON_ENV[@]}" \
-  --no-allow-unauthenticated --min-instances 0 --max-instances 3 --memory 512Mi \
+  --no-allow-unauthenticated --iap --min-instances 0 --max-instances 3 --memory 512Mi \
   --startup-probe httpGet.path=/health
 
 for member in $INVOKERS; do
   gcloud run services add-iam-policy-binding "$SERVICE" --region "$REGION" \
-    --member "$member" --role roles/run.invoker >/dev/null
+    --member "$member" --role roles/run.invoker >/dev/null   # lets `gcloud run services proxy` work
+  # Lets this account through Identity-Aware Proxy (the Google sign-in page in the browser).
+  gcloud iap web add-iam-policy-binding --resource-type=cloud-run --service="$SERVICE" \
+    --region "$REGION" --member "$member" --role roles/iap.httpsResourceAccessor >/dev/null
 done
 
 URL="$(gcloud run services describe "$SERVICE" --region "$REGION" --format 'value(status.url)')"
 echo
 echo "Deployed: $URL"
-echo "The service is private. To open it in your browser, run:  gcloud run services proxy $SERVICE --region $REGION --port 8080"
-echo "then visit http://127.0.0.1:8080"
+echo "Open it in a browser and sign in with an allowed Google account (Identity-Aware Proxy)."
+echo "Fallback without IAP:  gcloud run services proxy $SERVICE --region $REGION --port 8080  then http://127.0.0.1:8080"

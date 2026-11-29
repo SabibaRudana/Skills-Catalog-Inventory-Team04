@@ -132,7 +132,7 @@ gcloud auth login
 INVOKERS="user:you@gmail.com user:teammate@gmail.com" ./deploy/deploy.sh   # every release
 ```
 
-- **Access is private.** The sign in page has no passwords, so the service does not allow public access. Only the Google accounts in `INVOKERS` can reach it. To open it from your machine: `gcloud run services proxy skills-catalog --region us-central1 --port 8080`, then visit http://127.0.0.1:8080.
+- **Access is private, behind Identity-Aware Proxy.** The app's own sign in page has no passwords, so the service does not allow public access. Open `https://skills-catalog-<project number>.us-central1.run.app` in a browser and sign in with Google; only the accounts in `INVOKERS` get through. To add someone later: `gcloud iap web add-iam-policy-binding --resource-type=cloud-run --service=skills-catalog --region=us-central1 --member=user:them@gmail.com --role=roles/iap.httpsResourceAccessor`. Fallback that skips IAP: `gcloud run services proxy skills-catalog --region us-central1 --port 8080`, then visit http://127.0.0.1:8080. If a Gmail account is refused, set the OAuth consent screen audience to External in the Cloud Console.
 - **Re-seed or re-apply the schema:** `deploy.sh` runs the `skills-db-init` job every time (safe to repeat).
 - **Archive:** uploads and exports are copied to `gs://<project>-data/archive/...`. Local runs skip this (it only turns on when `ARCHIVE_BUCKET` is set).
 - **Save credits:** `./deploy/pause.sh` stops the database between demos, `./deploy/resume.sh` starts it again.

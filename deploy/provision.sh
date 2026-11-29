@@ -10,7 +10,7 @@ gcloud config set project "$PROJECT_ID"
 echo "== Enabling APIs"
 gcloud services enable run.googleapis.com sqladmin.googleapis.com artifactregistry.googleapis.com \
   secretmanager.googleapis.com cloudbuild.googleapis.com storage.googleapis.com \
-  billingbudgets.googleapis.com
+  billingbudgets.googleapis.com cloudresourcemanager.googleapis.com iap.googleapis.com
 
 echo "== Artifact Registry"
 gcloud artifacts repositories describe "$AR_REPO" --location "$REGION" >/dev/null 2>&1 ||
