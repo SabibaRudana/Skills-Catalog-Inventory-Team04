@@ -137,3 +137,7 @@ INVOKERS="user:you@gmail.com user:teammate@gmail.com" ./deploy/deploy.sh   # eve
 - **Archive:** uploads and exports are copied to `gs://<project>-data/archive/...`. Local runs skip this (it only turns on when `ARCHIVE_BUCKET` is set).
 - **Save credits:** `./deploy/pause.sh` stops the database between demos, `./deploy/resume.sh` starts it again.
 - **Delete everything:** `./deploy/teardown.sh`.
+
+### Alternative: Terraform / Infrastructure Manager
+
+`deploy/terraform/` holds the same setup as Terraform, deployed with Google Cloud Infrastructure Manager via `./deploy/infra-manager.sh up` (see `deploy/terraform/README.md`). Use it instead of `provision.sh` and `deploy.sh`, not alongside them. It passes `terraform validate` but has not been run against GCP yet.
