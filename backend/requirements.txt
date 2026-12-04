@@ -5,6 +5,4 @@ psycopg[binary]
 python-dotenv
 openpyxl
 python-multipart
-pytest
-pytest-cov
-httpx
+google-cloud-storage

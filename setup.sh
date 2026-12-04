@@ -45,7 +45,7 @@ if [ ! -d .venv ]; then
 fi
 source .venv/bin/activate
 pip install --quiet --upgrade pip
-pip install --quiet -r requirements.txt
+pip install --quiet -r requirements-dev.txt
 
 # Database, created only if it does not exist yet.
 DB_EXISTS="$(psql -tAc "SELECT 1 FROM pg_database WHERE datname = '$DB_NAME'" postgres)"

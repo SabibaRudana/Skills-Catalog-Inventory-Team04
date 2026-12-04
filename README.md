@@ -119,3 +119,35 @@ If a person's skills list looks empty, use the Resource Manager or Business Oper
 The database is described in `backend/db/README.md`: every table, the rules the database enforces on its own, and the error codes to catch.
 
 The sponsor's spreadsheet in `sample data/` is the source of truth for tables and allowed values. If anything here disagrees with it, the spreadsheet wins.
+
+## Deploy to Google Cloud
+
+Runs on Cloud Run (app), Cloud SQL for PostgreSQL (database) and Cloud Storage (seed file plus an archive of every import upload and export download). All scripts are in `deploy/`; settings are in `deploy/config.sh` (project `skills-catalog-and-inventory`, region `us-central1`). Expect roughly $10 to $15 a month, almost all of it Cloud SQL.
+
+There are two ways to deploy. Both build the same thing. **Pick one per project and stick with it**; do not mix them.
+
+| | Shell scripts | Terraform (Infrastructure Manager) |
+|---|---|---|
+| Create / update | `./deploy/provision.sh` once, then `./deploy/deploy.sh` each release | `./deploy/infra-manager.sh up` (first time and each release) |
+| Delete | `./deploy/teardown.sh` | `./deploy/infra-manager.sh down` |
+| Budget alert | Created by `provision.sh` | Not included; add one in Console > Billing > Budgets |
+
+Before either one, install the [gcloud CLI](https://cloud.google.com/sdk/docs/install), run `gcloud auth login`, and make sure the project has billing linked.
+
+**Shell scripts**
+```bash
+./deploy/provision.sh    # once: APIs, database, bucket, secret, service account, budget alert
+INVOKERS="user:you@gmail.com user:teammate@gmail.com" ./deploy/deploy.sh   # every release
+```
+
+**Terraform with Infrastructure Manager** (details in `deploy/terraform/README.md`)
+```bash
+INVOKERS="user:you@gmail.com user:teammate@gmail.com" ./deploy/infra-manager.sh up   # first time and every release
+```
+On the first run, this sets up an `infra-manager` service account that runs Terraform. It then creates the infrastructure using a placeholder image, uploads the seed spreadsheet, builds the real image, re-applies with that image and runs the schema and seed job. The first run takes about 15 minutes, mostly creating Cloud SQL.
+
+Works the same for both:
+- **Access is private.** The sign in page has no passwords, so the service does not allow public access. Only the Google accounts in `INVOKERS` can reach it. Removing someone from `INVOKERS` only takes away their access with the Terraform path. With the shell scripts, remove them in the Cloud Run console (Security tab). To open the app from your machine, run `gcloud run services proxy skills-catalog --region us-central1 --port 8080`, then visit http://127.0.0.1:8080.
+- **Re-seed or re-apply the schema:** every release runs the `skills-db-init` job, which is safe to repeat. To run it on its own: `gcloud run jobs execute skills-db-init --region us-central1 --wait`.
+- **Archive:** uploads and exports are copied to `gs://<project>-data/archive/...`. Local runs skip this (it only turns on when `ARCHIVE_BUCKET` is set).
+- **Save credits:** `./deploy/pause.sh` stops the database between demos and `./deploy/resume.sh` starts it again. With Terraform, the next `infra-manager.sh up` also starts it again.

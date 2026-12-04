@@ -13,6 +13,7 @@ from app.database import get_db
 from app.dataops.dao import PostgresDataOpsDAO
 from app.dataops.schemas import ImportResultResponse
 from app.dataops.service import DataOpsService
+from app.storage import archive_file
 
 router = APIRouter(prefix="/api", tags=["dataops"])
 
@@ -26,7 +27,9 @@ async def import_skills(
     file: UploadFile = File(...), service: DataOpsService = Depends(get_dataops_service)
 ):
     file_bytes = await file.read()
-    return service.import_skills(file.filename, file_bytes)
+    result = service.import_skills(file.filename, file_bytes)
+    archive_file("imports/skills", file.filename, file_bytes, file.content_type)
+    return result
 
 
 @router.post("/imports/resource-skills", response_model=ImportResultResponse)
@@ -34,7 +37,9 @@ async def import_resource_skills(
     file: UploadFile = File(...), service: DataOpsService = Depends(get_dataops_service)
 ):
     file_bytes = await file.read()
-    return service.import_resource_skills(file.filename, file_bytes)
+    result = service.import_resource_skills(file.filename, file_bytes)
+    archive_file("imports/resource-skills", file.filename, file_bytes, file.content_type)
+    return result
 
 
 @router.get("/exports/skills-catalog")
@@ -42,6 +47,7 @@ def export_skills_catalog(
     status: Optional[str] = None, service: DataOpsService = Depends(get_dataops_service)
 ):
     csv_text = service.export_catalog(status)
+    archive_file("exports/skills-catalog", "skills-catalog.csv", csv_text.encode("utf-8"), "text/csv")
     return Response(
         content=csv_text,
         media_type="text/csv",
@@ -54,6 +60,7 @@ def export_skills_inventory(
     status: Optional[str] = None, service: DataOpsService = Depends(get_dataops_service)
 ):
     csv_text = service.export_inventory(status)
+    archive_file("exports/skills-inventory", "skills-inventory.csv", csv_text.encode("utf-8"), "text/csv")
     return Response(
         content=csv_text,
         media_type="text/csv",
