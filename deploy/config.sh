@@ -1,4 +1,7 @@
-# Shared settings for the deploy scripts. Override any value by exporting it first.
+# Shared settings for the deploy scripts (provision, deploy, infra-manager, pause, resume, teardown).
+# Override any value by exporting it first.
+# deploy/terraform/ hard-codes the same resource names (skills-db, skills-catalog, skills-db-init, ...):
+# if you rename one here, rename it there too.
 # The gcloud project ID is usually NOT the display name; check with `gcloud projects list`.
 export PROJECT_ID="${PROJECT_ID:-skills-catalog-and-inventory}"
 export REGION="${REGION:-us-central1}"
@@ -24,5 +27,5 @@ export IMAGE="${REGION}-docker.pkg.dev/${PROJECT_ID}/${AR_REPO}/${SERVICE}:lates
 # The login page has no passwords, so the service is NOT public.
 export INVOKERS="${INVOKERS:-}"
 
-# Seed spreadsheet uploaded by provision.sh
+# Seed spreadsheet uploaded by provision.sh / infra-manager.sh and loaded by the skills-db-init job
 export SEED_XLSX="${SEED_XLSX:-sample data/SE4485 Fall 2026 Project for sponsor Jeff Buchmiller - Data Model and Sample Data.xlsx}"

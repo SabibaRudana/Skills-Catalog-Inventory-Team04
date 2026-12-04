@@ -1,6 +1,11 @@
 # Same infrastructure as deploy/provision.sh and deploy/deploy.sh, as Terraform.
+# Applied by deploy/infra-manager.sh through Google Cloud Infrastructure Manager.
 # Does NOT cover: building the image (gcloud builds submit), uploading the seed
 # spreadsheet, or the billing budget. deploy/infra-manager.sh handles the first two.
+#
+# Resource names (skills-db, skills-catalog, skills-db-init, skills, skills-run,
+# skills-database-url, <project>-data) match deploy/config.sh, which the script uses
+# to build/push the image, upload the seed file and run the init job. Keep them in step.
 
 locals {
   bucket_name        = "${var.project_id}-data"
@@ -12,6 +17,7 @@ locals {
 data "google_project" "this" {}
 
 # ---------- APIs ----------
+# Left enabled on destroy so `down` never breaks anything else in the project.
 resource "google_project_service" "apis" {
   for_each = toset([
     "run.googleapis.com",
@@ -27,7 +33,7 @@ resource "google_project_service" "apis" {
   disable_on_destroy = false
 }
 
-# ---------- Artifact Registry ----------
+# ---------- Artifact Registry (holds the image infra-manager.sh builds) ----------
 resource "google_artifact_registry_repository" "skills" {
   repository_id = "skills"
   location      = var.region
@@ -36,6 +42,8 @@ resource "google_artifact_registry_repository" "skills" {
 }
 
 # ---------- Service accounts and IAM ----------
+# skills-run is the identity of both the Cloud Run service and the init job.
+# Its bucket and secret access are granted next to those resources below.
 resource "google_service_account" "run" {
   account_id   = local.service_account_id
   display_name = "Skills catalog Cloud Run"
@@ -48,7 +56,8 @@ resource "google_project_iam_member" "run_sql_client" {
   member  = "serviceAccount:${google_service_account.run.email}"
 }
 
-# New projects run Cloud Build as the default compute service account.
+# New projects run Cloud Build as the default compute service account, which
+# needs this role for `gcloud builds submit` to push to Artifact Registry.
 resource "google_project_iam_member" "build_compute" {
   project = var.project_id
   role    = "roles/cloudbuild.builds.builder"
@@ -61,7 +70,7 @@ resource "google_storage_bucket" "data" {
   location                    = var.region
   uniform_bucket_level_access = true
   public_access_prevention    = "enforced"
-  force_destroy               = true
+  force_destroy               = true # `down` deletes it even with archived files in it
   depends_on                  = [google_project_service.apis]
 }
 
@@ -71,7 +80,7 @@ resource "google_storage_bucket_iam_member" "run_objects" {
   member = "serviceAccount:${google_service_account.run.email}"
 }
 
-# ---------- Cloud SQL ----------
+# ---------- Cloud SQL (the main cost; pause.sh / resume.sh stop and start it) ----------
 resource "google_sql_database_instance" "db" {
   name                = "skills-db"
   region              = var.region
@@ -117,6 +126,8 @@ resource "google_sql_user" "app" {
 }
 
 # ---------- Secret: full DATABASE_URL ----------
+# The app reads one DATABASE_URL; it connects over the Unix socket that Cloud Run
+# mounts at /cloudsql. The password is also stored in Terraform state.
 resource "google_secret_manager_secret" "database_url" {
   secret_id = "skills-database-url"
   replication {
@@ -137,6 +148,8 @@ resource "google_secret_manager_secret_iam_member" "run_reads" {
 }
 
 # ---------- Cloud Run service (private) ----------
+# Ingress is open, but every request needs a Google identity with run.invoker
+# (see invokers below). Open it with `gcloud run services proxy`.
 resource "google_cloud_run_v2_service" "app" {
   name                = "skills-catalog"
   location            = var.region
@@ -202,6 +215,7 @@ resource "google_cloud_run_v2_service" "app" {
 }
 
 # Private: only the listed accounts may call it (no allUsers binding).
+# Removing an account from INVOKERS removes its access on the next apply.
 resource "google_cloud_run_v2_service_iam_member" "invokers" {
   for_each = toset(local.invoker_members)
   name     = google_cloud_run_v2_service.app.name
@@ -210,7 +224,9 @@ resource "google_cloud_run_v2_service_iam_member" "invokers" {
   member   = each.value
 }
 
-# ---------- Cloud Run job: schema + seed (execute it after each deploy) ----------
+# ---------- Cloud Run job: schema + seed ----------
+# Runs backend/scripts/cloud_init.py. Terraform only defines it; infra-manager.sh
+# executes it after every apply. Safe to run again.
 resource "google_cloud_run_v2_job" "init" {
   name                = "skills-db-init"
   location            = var.region

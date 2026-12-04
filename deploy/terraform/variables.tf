@@ -1,12 +1,13 @@
 variable "project_id" {
-  description = "GCP project ID."
+  description = "GCP project ID (not the display name; see `gcloud projects list`)."
   type        = string
   default     = "skills-catalog-and-inventory"
 }
 
 variable "region" {
-  type    = string
-  default = "us-central1"
+  description = "Region for every resource (Cloud Run, Cloud SQL, bucket, Artifact Registry)."
+  type        = string
+  default     = "us-central1"
 }
 
 variable "image" {
@@ -22,18 +23,21 @@ variable "invokers" {
 }
 
 variable "sql_tier" {
-  type    = string
-  default = "db-f1-micro"
+  description = "Cloud SQL machine tier. db-f1-micro is the cheapest shared-core tier."
+  type        = string
+  default     = "db-f1-micro"
 }
 
 variable "db_name" {
-  type    = string
-  default = "workforce_planner"
+  description = "PostgreSQL database the app uses."
+  type        = string
+  default     = "workforce_planner"
 }
 
 variable "db_user" {
-  type    = string
-  default = "app"
+  description = "PostgreSQL user the app connects as. Its password is generated."
+  type        = string
+  default     = "app"
 }
 
 variable "max_instances" {
@@ -43,7 +47,7 @@ variable "max_instances" {
 }
 
 variable "deletion_protection" {
-  description = "Protects the Cloud SQL instance and Cloud Run resources from accidental deletion."
+  description = "Protects the Cloud SQL instance and Cloud Run resources from accidental deletion. Off by default so `infra-manager.sh down` can remove everything; set true to make down fail instead."
   type        = bool
   default     = false
 }

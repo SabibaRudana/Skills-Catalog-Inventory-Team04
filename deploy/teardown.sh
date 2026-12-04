@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# teardown.sh — DELETES the service, job, database (and its data), bucket, secret and image repo.
+# teardown.sh — DELETES the service, job, database (and its data), bucket, secret, image repo and
+# service account created by provision.sh + deploy.sh. If you deployed with Terraform, use
+# `./deploy/infra-manager.sh down` instead.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 source deploy/config.sh
